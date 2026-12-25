@@ -1,0 +1,23 @@
+# Copy to .dev.vars for local Wrangler / Cloudflare Workers development.
+# NEVER commit .dev.vars to git. For production, use `wrangler secret put <NAME>`.
+
+# Application environment: "development" | "production"
+APP_ENV=development
+
+# Set to "true" ONLY in isolated local demo setups; ALWAYS "false" in production.
+DEMO_MODE=false
+
+# Session / CSRF secret (minimum 32 random bytes, e.g. `openssl rand -base64 32`)
+SESSION_SECRET=REPLACE_WITH_32_BYTE_RANDOM_SECRET
+
+# Optional: Initial bootstrap admin credentials used ONLY by CLI seed script (never hardcoded in app)
+BOOTSTRAP_ADMIN_EMAIL=admin@example.gov.in
+BOOTSTRAP_ADMIN_NAME=System Administrator
+BOOTSTRAP_ADMIN_PASSWORD=REPLACE_WITH_STRONG_PASSWORD
+
+# Optional: Web Push private key
+VAPID_PRIVATE_KEY=
+VAPID_SUBJECT=mailto:admin@example.gov.in
+
+# Upload limit in bytes (50 MB default)
+MAX_UPLOAD_BYTES=52428800

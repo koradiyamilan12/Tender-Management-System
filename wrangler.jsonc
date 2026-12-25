@@ -1,0 +1,64 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "tenderflow",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-03-01",
+  "compatibility_flags": [
+    "nodejs_compat",
+    "global_fetch_strictly_public"
+  ],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 0.1
+  },
+  "vars": {
+    "APP_ENV": "development",
+    "NEXT_PUBLIC_APP_URL": "http://localhost:8787",
+    "MAX_UPLOAD_BYTES": "52428800",
+    "DEMO_MODE": "false"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "tenderflow-db-dev",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "src/db/migrations",
+      "remote": false
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "DOCUMENTS",
+      "bucket_name": "tenderflow-documents-dev",
+      "remote": false
+    }
+  ],
+  "env": {
+    "production": {
+      "name": "tenderflow-prod",
+      "vars": {
+        "APP_ENV": "production",
+        "MAX_UPLOAD_BYTES": "52428800",
+        "DEMO_MODE": "false"
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "tenderflow-db",
+          "database_id": "9bb972fc-d509-4858-9813-2e80132dc9c7",
+          "migrations_dir": "src/db/migrations"
+        }
+      ],
+      "r2_buckets": [
+        {
+          "binding": "DOCUMENTS",
+          "bucket_name": "tenderflow-documents"
+        }
+      ]
+    }
+  }
+}

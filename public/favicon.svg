@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1E3A8A"/>
+      <stop offset="100%" stop-color="#172554"/>
+    </linearGradient>
+    <linearGradient id="inner" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#3B82F6"/>
+      <stop offset="100%" stop-color="#2563EB"/>
+    </linearGradient>
+  </defs>
+  <rect width="32" height="32" rx="7" fill="url(#bg)"/>
+  <rect x="3.5" y="3.5" width="25" height="25" rx="5" fill="url(#inner)"/>
+  <g fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" transform="translate(6.5,6.8) scale(0.79)">
+    <polygon points="12 2 20.5 7.5 3.5 7.5" fill="#FFFFFF" stroke="none"/>
+    <line x1="3" x2="21" y1="8.6" y2="8.6"/>
+    <line x1="6" x2="6" y1="11" y2="18"/>
+    <line x1="10" x2="10" y1="11" y2="18"/>
+    <line x1="14" x2="14" y1="11" y2="18"/>
+    <line x1="18" x2="18" y1="11" y2="18"/>
+    <line x1="3" x2="21" y1="19.6" y2="19.6"/>
+    <line x1="2" x2="22" y1="21.8" y2="21.8"/>
+  </g>
+</svg>

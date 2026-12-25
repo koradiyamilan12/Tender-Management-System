@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Exec(npm run)",
+      "Exec(grep)",
+      "Exec(kill)",
+      "Exec(npx eslint)",
+      "Exec(node)",
+      "Exec(npm install)",
+      "Exec(curl)"
+    ]
+  }
+}
