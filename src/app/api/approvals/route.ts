@@ -1,4 +1,4 @@
-import { and, desc, eq, like, or, sql } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, inArray, like, or, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { approvals, tenders } from "@/db/schema";
 import { requirePermission } from "@/server/auth/guards";
@@ -48,11 +48,7 @@ export async function GET(request: Request) {
 
     const [rows, countRows] = await db.batch([
       db
-        .select({
-          approval: approvals,
-          tenderCode: tenders.tenderId,
-          tenderName: tenders.name,
-        })
+        .select({ ...getTableColumns(approvals) })
         .from(approvals)
         .leftJoin(tenders, eq(approvals.tenderId, tenders.id))
         .where(and(...conditions))
@@ -63,16 +59,34 @@ export async function GET(request: Request) {
     ]);
     const countRow = countRows[0];
 
+    const tenderIds = [...new Set(rows.map((r) => r.tenderId))];
+    const tenderRows = tenderIds.length
+      ? await db
+          .select({ id: tenders.id, code: tenders.tenderId, name: tenders.name })
+          .from(tenders)
+          .where(
+            and(
+              eq(tenders.orgId, session.user.orgId),
+              inArray(tenders.id, tenderIds),
+            ),
+          )
+      : [];
+    const tenderById = new Map(tenderRows.map((t) => [t.id, t]));
+
     const total = Number(countRow?.count ?? 0);
     const pageCount = Math.max(1, Math.ceil(total / paging.pageSize));
 
     return jsonOk(
       {
-        items: rows.map((r) => ({
-          ...mapApproval(r.approval),
-          tenderCode: r.tenderCode ?? null,
-          tenderName: r.tenderName ?? null,
-        })),
+        items: rows.map((r) => {
+          const tender = tenderById.get(r.tenderId);
+          return {
+            ...mapApproval(r),
+            tenderCode: tender?.code ?? null,
+            tenderName: tender?.name ?? null,
+            tenderDbId: tender?.id ?? null,
+          };
+        }),
         total,
         page: Math.min(paging.page, pageCount),
         pageSize: paging.pageSize,

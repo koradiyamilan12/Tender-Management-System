@@ -9,7 +9,6 @@ import { FormProvider, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import {
-  AppDialog,
   Breadcrumb,
   Button,
   EmptyState,
@@ -482,6 +481,13 @@ export function TenderDetailView({ id }: { id: string }) {
           </button>
         ))}
       </div>
+      {action ? (
+        <ApprovalDialog
+          action={action}
+          onClose={() => setAction(null)}
+          onSubmit={updateWorkflow}
+        />
+      ) : (
       <Panel
         title={tab}
         subtitle={
@@ -522,11 +528,7 @@ export function TenderDetailView({ id }: { id: string }) {
           )}
         {tabContent[tab]}
       </Panel>
-      <ApprovalDialog
-        action={action}
-        onClose={() => setAction(null)}
-        onSubmit={updateWorkflow}
-      />
+      )}
     </>
   );
 }
@@ -632,17 +634,12 @@ function ApprovalDialog({
     defaultValues: { remarks: "", supportingDocument: "" },
   });
 
+  if (!action) return null;
+
   return (
-    <AppDialog
-      open={Boolean(action)}
-      onOpenChange={(open) => {
-        if (!open) {
-          methods.reset();
-          onClose();
-        }
-      }}
-      title={action ? labels[action] : "Workflow action"}
-      description="Your decision will be added to the approval history. Earlier decisions are never changed."
+    <Panel
+      title={labels[action]}
+      subtitle="Your decision will be added to the approval history. Earlier decisions are never changed."
     >
       <FormProvider {...methods}>
         <form
@@ -690,6 +687,6 @@ function ApprovalDialog({
           </div>
         </form>
       </FormProvider>
-    </AppDialog>
+    </Panel>
   );
 }

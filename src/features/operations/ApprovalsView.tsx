@@ -23,6 +23,7 @@ const PAGE_SIZE = 25;
 interface ApprovalRow extends Approval {
   tenderCode: string | null;
   tenderName: string | null;
+  tenderDbId: string | null;
 }
 
 export function ApprovalsView() {
@@ -114,8 +115,8 @@ export function ApprovalsView() {
                     <tr key={item.id}>
                       <td>
                         {item.tenderCode ? (
-                          <Link className="primary-cell" href={`/tenders/${item.tenderId}`}>
-                            {item.tenderCode}
+                          <Link className="primary-cell" href={`/tenders/${item.tenderDbId ?? item.tenderId}`}>
+                            {item.tenderName ?? item.tenderCode}
                           </Link>
                         ) : (
                           "Tender removed"
@@ -131,7 +132,7 @@ export function ApprovalsView() {
                       <td>{dateTime(item.createdAt)}</td>
                       <td>
                         {item.tenderCode && (
-                          <Link className="btn secondary sm" href={`/tenders/${item.tenderId}`}>
+                          <Link className="btn secondary sm" href={`/tenders/${item.tenderDbId ?? item.tenderId}`}>
                             Review
                           </Link>
                         )}

@@ -1051,6 +1051,10 @@
   margin-bottom: var(--space-4);
 }
 
+.filter-grid.cols-3 {
+  grid-template-columns: 2fr 1fr 1fr;
+}
+
 /* Data Tables — Comfortable spacing & readable 16px content */
 .data-table-wrap {
   max-width: 100%;
@@ -2182,11 +2186,14 @@ button.stat-card:hover,
 }
 
 @media (max-width: 767px) {
+  .doc-preview-frame { min-height: 55vh; }
+  .doc-preview-text { max-height: 50vh; }
+  .doc-preview-image { max-height: 55vh; }
   .panel-head { padding: var(--space-4) var(--space-5); }
   .panel-body { padding: var(--space-5); }
   .page-header { flex-direction: column; align-items: stretch; margin-bottom: var(--space-5); }
   .page-title { font-size: 26px; }
-  .form-grid, .form-grid.two, .filter-grid, .calendar-filters, .key-values, .conflict-grid {
+  .form-grid, .form-grid.two, .filter-grid, .filter-grid.cols-3, .calendar-filters, .key-values, .conflict-grid {
     grid-template-columns: 1fr;
   }
   .detail-hero { flex-direction: column; padding: var(--space-5); }

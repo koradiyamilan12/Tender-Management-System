@@ -317,6 +317,52 @@ export function DocumentCenterView() {
         }
       />
 
+      {uploadOpen ? (
+        <UploadDialog
+          onClose={() => setUploadOpen(false)}
+          progress={uploadProgress}
+          maxBytes={settings.maxUploadBytes ?? DEFAULT_MAX_UPLOAD_BYTES}
+          tenders={tenders.map((item) => ({
+            id: item.id,
+            label: `${item.tenderId} — ${item.name}`,
+          }))}
+          onUpload={handleUploadNew}
+        />
+      ) : renameTarget ? (
+        <Panel
+          title="Rename document"
+          subtitle="Change the title shown in the list and the file name used when downloading."
+        >
+          <form onSubmit={handleRenameSubmit}>
+            <div className="form-grid one">
+              <FormField label="Document Title" required>
+                <input
+                  className="input"
+                  value={renameTitle}
+                  onChange={(e) => setRenameTitle(e.target.value)}
+                  required
+                />
+              </FormField>
+              <FormField label="File Name" required>
+                <input
+                  className="input"
+                  value={renameFileName}
+                  onChange={(e) => setRenameFileName(e.target.value)}
+                  required
+                />
+              </FormField>
+            </div>
+            <div className="form-actions">
+              <Button type="button" onClick={() => setRenameTarget(null)}>
+                Cancel
+              </Button>
+              <Button type="submit" variant="primary">
+                Save name
+              </Button>
+            </div>
+          </form>
+        </Panel>
+      ) : (
       <div className="two-column" style={{ marginTop: 0 }}>
         <DocumentGenerator
           tenders={tenders}
@@ -329,7 +375,7 @@ export function DocumentCenterView() {
           subtitle={`${total} document${total === 1 ? "" : "s"} · ${formatBytes(totalBytes)} stored`}
           actions={loading && documents.length > 0 ? <InlineLoader label="Refreshing…" /> : undefined}
         >
-          <div className="filter-grid" style={{ gridTemplateColumns: "2fr 1fr 1fr", marginBottom: 14 }}>
+          <div className="filter-grid cols-3">
             <SearchInput
               placeholder="Search title, Tender ID, or file name"
               value={filter}
@@ -368,7 +414,102 @@ export function DocumentCenterView() {
             <TableRowsSkeleton rows={6} cols={5} />
           ) : visibleDocuments.length ? (
             <>
-            <div className="data-table-wrap">
+            {/* Mobile-friendly Card List */}
+            <div className="space-y-3 md:hidden">
+              {visibleDocuments.map((item) => (
+                <article
+                  key={item.id}
+                  className="rounded-[12px] border border-[var(--border)] bg-[var(--background)] p-4 space-y-3"
+                >
+                  <div className="flex items-start gap-3">
+                    <span className="mt-0.5">{fileIconFor(item)}</span>
+                    <div className="min-w-0 flex-1">
+                      <h3 className="m-0 text-[15px] font-semibold text-[var(--foreground)]">
+                        {item.title}
+                      </h3>
+                      <span className="muted small font-mono text-[14.5px] break-all">
+                        {item.fileName}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 text-[15px]">
+                    <div>
+                      <span className="block text-[13.5px] text-[var(--muted-foreground)]">Category</span>
+                      <span>{item.category}</span>
+                    </div>
+                    <div>
+                      <span className="block text-[13.5px] text-[var(--muted-foreground)]">Size</span>
+                      <span className="tabular-nums">{formatBytes(item.size)}</span>
+                    </div>
+                    <div>
+                      <span className="block text-[13.5px] text-[var(--muted-foreground)]">Status</span>
+                      <SyncStatusBadge
+                        status={item.syncStatus}
+                        missingBinary={item.storageState === "missing-binary" && !item.attachmentKey}
+                      />
+                    </div>
+                    <div>
+                      <span className="block text-[13.5px] text-[var(--muted-foreground)]">Created</span>
+                      <span className="tabular-nums">{date(item.createdAt)}</span>
+                    </div>
+                  </div>
+                  {item.uploadError && (
+                    <div className="small" style={{ color: "var(--danger-fg)" }}>
+                      {item.uploadError}
+                    </div>
+                  )}
+                  <div className="flex items-center justify-end gap-1.5 border-t border-[var(--border)] pt-2.5">
+                    <button
+                      type="button"
+                      className="compact-icon view"
+                      title="Preview document"
+                      aria-label={`Preview ${item.title}`}
+                      onClick={() => void openPreview(item)}
+                    >
+                      <Eye size={18} />
+                    </button>
+                    <button
+                      type="button"
+                      className="compact-icon"
+                      title="Download document"
+                      aria-label={`Download ${item.title}`}
+                      onClick={() => download(item)}
+                    >
+                      <Download size={18} />
+                    </button>
+                    {canMutate && (
+                      <button
+                        type="button"
+                        className="compact-icon edit"
+                        title="Rename document"
+                        aria-label={`Rename ${item.title}`}
+                        onClick={() => {
+                          setRenameTarget(item);
+                          setRenameTitle(item.title);
+                          setRenameFileName(item.fileName);
+                        }}
+                      >
+                        <Pencil size={18} />
+                      </button>
+                    )}
+                    {canDelete && (
+                      <button
+                        type="button"
+                        className="compact-icon danger"
+                        title="Delete document"
+                        aria-label={`Delete ${item.title}`}
+                        onClick={() => setRemove(item)}
+                      >
+                        <Trash2 size={18} />
+                      </button>
+                    )}
+                  </div>
+                </article>
+              ))}
+            </div>
+
+            {/* Desktop Data Table */}
+            <div className="data-table-wrap hidden md:block">
               <table className="data-table">
                 <thead>
                   <tr>
@@ -495,18 +636,7 @@ export function DocumentCenterView() {
           )}
         </Panel>
       </div>
-
-      <UploadDialog
-        open={uploadOpen}
-        onClose={() => setUploadOpen(false)}
-        progress={uploadProgress}
-        maxBytes={settings.maxUploadBytes ?? DEFAULT_MAX_UPLOAD_BYTES}
-        tenders={tenders.map((item) => ({
-          id: item.id,
-          label: `${item.tenderId} — ${item.name}`,
-        }))}
-        onUpload={handleUploadNew}
-      />
+      )}
 
       <AppDialog
         open={Boolean(previewDoc)}
@@ -534,42 +664,6 @@ export function DocumentCenterView() {
         ) : previewUrl ? (
           <iframe className="doc-preview-frame" src={previewUrl} title={previewDoc?.title ?? "Preview"} />
         ) : null}
-      </AppDialog>
-
-      <AppDialog
-        open={Boolean(renameTarget)}
-        onOpenChange={(open) => {
-          if (!open) setRenameTarget(null);
-        }}
-        title="Rename document"
-        description="Change the title shown in the list and the file name used when downloading."
-      >
-        <form onSubmit={handleRenameSubmit}>
-          <div className="form-grid one">
-            <FormField label="Document Title" required>
-              <input
-                className="input"
-                value={renameTitle}
-                onChange={(e) => setRenameTitle(e.target.value)}
-                required
-              />
-            </FormField>
-            <FormField label="File Name" required>
-              <input
-                className="input"
-                value={renameFileName}
-                onChange={(e) => setRenameFileName(e.target.value)}
-                required
-              />
-            </FormField>
-          </div>
-          <div className="form-actions">
-            <Button onClick={() => setRenameTarget(null)}>Cancel</Button>
-            <Button type="submit" variant="primary">
-              Save name
-            </Button>
-          </div>
-        </form>
       </AppDialog>
 
       <ConfirmDialog
@@ -746,14 +840,12 @@ const uploadSchema = z.object({
 });
 
 function UploadDialog({
-  open,
   onClose,
   progress,
   maxBytes,
   tenders,
   onUpload,
 }: {
-  open: boolean;
   onClose: () => void;
   progress: number | null;
   maxBytes: number;
@@ -780,21 +872,10 @@ function UploadDialog({
     },
   });
 
-  useEffect(() => {
-    if (!open) {
-      setFile(null);
-      methods.reset();
-    }
-  }, [open, methods]);
-
   return (
-    <AppDialog
-      open={open}
-      onOpenChange={(value) => {
-        if (!value) onClose();
-      }}
+    <Panel
       title="Upload Document"
-      description="Choose a file to attach to a tender. Accepted types are listed below."
+      subtitle="Choose a file to attach to a tender. Accepted types are listed below."
     >
       <FormProvider {...methods}>
         <form
@@ -878,6 +959,6 @@ function UploadDialog({
           </div>
         </form>
       </FormProvider>
-    </AppDialog>
+    </Panel>
   );
 }

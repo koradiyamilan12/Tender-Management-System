@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useMemo, useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import { z } from "zod";
-import { AppDialog, Button } from "@/components/common";
+import { Button, Panel } from "@/components/common";
 import { RhfInput, RhfSelect, RhfTextArea } from "@/components/forms/RhfFields";
 import type { AnyEntity, Site, Tender } from "@/types/domain";
 
@@ -100,13 +100,9 @@ export function RecordEditor({
   }, [open, entity, config, methods]);
 
   return (
-    <AppDialog
-      open={open}
-      onOpenChange={(value) => {
-        if (!value) onClose();
-      }}
+    <Panel
       title={`${entity ? "Edit" : "Add"} ${config.singular}`}
-      description="Fill in the details below and save. You can edit this record later."
+      subtitle="Fill in the details below and save. You can edit this record later."
     >
       <FormProvider {...methods}>
         <form
@@ -161,6 +157,6 @@ export function RecordEditor({
           </div>
         </form>
       </FormProvider>
-    </AppDialog>
+    </Panel>
   );
 }

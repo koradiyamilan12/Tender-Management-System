@@ -2,14 +2,11 @@
 
 import {
   FileArchive,
-  Moon,
   RefreshCw,
   Smartphone,
-  Sun,
   Upload,
   Users,
 } from "lucide-react";
-import { useTheme } from "next-themes";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -45,13 +42,6 @@ export function SettingsView() {
   const settings = useAppStore((s) => s.settings);
   const updateSettings = useAppStore((s) => s.updateSettings);
   const bumpDataVersion = useAppStore((s) => s.bumpDataVersion);
-  const { theme, setTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
   const [history, setHistory] = useState<BackupHistoryItem[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(true);
   const [backupProgress, setBackupProgress] = useState<{ pct: number; label: string } | null>(null);
@@ -333,42 +323,6 @@ export function SettingsView() {
             <div className="key-value">
               <span>Currency</span>
               <strong>Indian Rupees (₹)</strong>
-            </div>
-          </div>
-
-          <div className="mt-5 border-t border-[var(--border)] pt-5">
-            <span className="mb-2.5 block text-[15px] font-medium text-[var(--label-color)]">
-              Appearance
-            </span>
-            <div className="grid grid-cols-2 gap-2.5" role="radiogroup" aria-label="Color theme">
-              {(
-                [
-                  { value: "light", label: "Light", icon: Sun },
-                  { value: "dark", label: "Dark", icon: Moon },
-                ] as const
-              ).map(({ value, label, icon: Icon }) => {
-                const active = mounted && theme === value;
-                return (
-                  <button
-                    key={value}
-                    type="button"
-                    role="radio"
-                    aria-checked={active}
-                    onClick={() => {
-                      setTheme(value);
-                      updateSettings({ theme: value });
-                    }}
-                    className={`flex min-h-[48px] items-center justify-center gap-2 rounded-[10px] border text-[15px] font-medium transition-colors ${
-                      active
-                        ? "border-[var(--primary-border)] bg-[var(--surface-active)] text-[var(--foreground)]"
-                        : "border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:bg-[var(--surface-hover)] hover:text-[var(--foreground)]"
-                    }`}
-                  >
-                    <Icon size={18} aria-hidden="true" />
-                    <span>{label}</span>
-                  </button>
-                );
-              })}
             </div>
           </div>
 

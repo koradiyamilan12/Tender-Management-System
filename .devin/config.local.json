@@ -7,7 +7,19 @@
       "Exec(npx eslint)",
       "Exec(node)",
       "Exec(npm install)",
-      "Exec(curl)"
+      "Exec(curl)",
+      "Exec(npx wrangler)",
+      "Exec(python3)",
+      "Exec(sleep)",
+      "Exec(ls)",
+      "Exec(ss)",
+      "Exec(find)",
+      "Exec(npx tsc)",
+      "Exec(wc)",
+      "Exec(rm)",
+      "Exec(true)",
+      "Exec(sed)",
+      "Exec(cat)"
     ]
   }
 }

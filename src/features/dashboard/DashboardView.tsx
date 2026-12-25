@@ -9,7 +9,6 @@ import {
   FileText,
   IndianRupee,
   NotebookPen,
-  Plus,
   ReceiptIndianRupee,
   RefreshCw,
   ShieldAlert,
@@ -17,7 +16,6 @@ import {
 import Link from "next/link";
 import { useMemo } from "react";
 import {
-  Button,
   ErrorState,
   IconButton,
   PageHeader,
@@ -100,11 +98,6 @@ export function DashboardView({
             {!isViewer && !isAdmin && (
               <Link className="btn primary" href="/supervisor-updates">
                 <NotebookPen size={17} /> Log Site Update
-              </Link>
-            )}
-            {isAdmin && (
-              <Link className="btn primary" href="/tenders/new">
-                <Plus size={17} /> Register Tender
               </Link>
             )}
           </>
@@ -297,15 +290,8 @@ export function DashboardView({
         }
       >
         {summary.total === 0 ? (
-          <div className="flex flex-wrap items-center justify-between gap-3 py-2 text-[15.5px] text-[var(--muted-foreground)]">
+          <div className="py-2 text-[15.5px] text-[var(--muted-foreground)]">
             <span>No tenders registered yet. Stage distribution will appear once records exist.</span>
-            {isAdmin && (
-              <Link href="/tenders/new">
-                <Button variant="soft" size="sm">
-                  <Plus size={15} /> Register first tender
-                </Button>
-              </Link>
-            )}
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-x-8 gap-y-3 md:grid-cols-2 lg:grid-cols-3">

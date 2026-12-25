@@ -316,6 +316,7 @@ export function BankGuaranteesView() {
           </>
         }
       />
+      {editor === null ? (
       <Panel
         title="Bank Guarantee Register"
         subtitle={`${rows.length} matching record${rows.length === 1 ? "" : "s"}`}
@@ -472,15 +473,11 @@ export function BankGuaranteesView() {
           />
         )}
       </Panel>
-
-      <AppDialog
-        open={editor !== null}
-        onOpenChange={(open) => {
-          if (!open) setEditor(null);
-        }}
-        title={editor && editor !== "new" ? "Edit Bank Guarantee" : "Add Bank Guarantee"}
-        description="Enter all bank, tender, amount, date and confirmation details."
-      >
+      ) : (
+        <Panel
+          title={editor && editor !== "new" ? "Edit Bank Guarantee" : "Add Bank Guarantee"}
+          subtitle="Enter all bank, tender, amount, date and confirmation details."
+        >
         <FormProvider {...methods}>
           <form onSubmit={methods.handleSubmit(save)} noValidate>
             <section className="form-section">
@@ -565,7 +562,8 @@ export function BankGuaranteesView() {
             </div>
           </form>
         </FormProvider>
-      </AppDialog>
+        </Panel>
+      )}
 
       <AppDialog
         open={Boolean(selected)}

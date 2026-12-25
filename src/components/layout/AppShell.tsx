@@ -12,7 +12,6 @@ import {
   ChevronDown,
   ChevronRight,
   ClipboardList,
-  FilePlus2,
   FileSignature,
   FileText,
   FolderOpen,
@@ -26,7 +25,6 @@ import {
   NotebookPen,
   PanelLeftClose,
   PanelLeftOpen,
-  Plus,
   ReceiptIndianRupee,
   Search,
   Settings,
@@ -592,7 +590,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         aria-hidden={!mobileOpen}
         aria-label="Navigation menu"
         className={cn(
-          "fixed inset-y-0 left-0 z-[71] w-[min(308px,88vw)] border-r border-[var(--sidebar-border)] shadow-2xl transition-transform duration-200 ease-out md:hidden",
+          "fixed inset-0 z-[71] w-full transition-transform duration-200 ease-out md:hidden",
           mobileOpen ? "translate-x-0" : "-translate-x-full pointer-events-none",
         )}
       >
@@ -636,55 +634,6 @@ export function AppShell({ children }: { children: ReactNode }) {
               </span>
             </button>
 
-            {/* Quick Create Menu (Role-aware) */}
-            {user?.role !== "Viewer" && (
-              <DropdownMenu.Root>
-                <DropdownMenu.Trigger asChild>
-                  <button
-                    type="button"
-                    className="btn primary"
-                    aria-label="Quick create record"
-                    title="Quick create"
-                  >
-                    <Plus size={17} />
-                    <span className="hidden sm:inline">New</span>
-                  </button>
-                </DropdownMenu.Trigger>
-                <DropdownMenu.Portal>
-                  <DropdownMenu.Content className="dropdown-menu" align="end" sideOffset={8}>
-                    {user?.role === "Administrator" && (
-                      <DropdownMenu.Item
-                        className="dropdown-item"
-                        onSelect={() => router.push("/tenders/new")}
-                      >
-                        <FilePlus2 size={17} /> Register Tender
-                      </DropdownMenu.Item>
-                    )}
-                    <DropdownMenu.Item
-                      className="dropdown-item"
-                      onSelect={() => router.push("/documents")}
-                    >
-                      <Upload size={17} /> Upload Document
-                    </DropdownMenu.Item>
-                    {user?.role === "Administrator" && (
-                      <DropdownMenu.Item
-                        className="dropdown-item"
-                        onSelect={() => router.push("/bank-guarantees")}
-                      >
-                        <Landmark size={17} /> Add Bank Guarantee
-                      </DropdownMenu.Item>
-                    )}
-                    <DropdownMenu.Item
-                      className="dropdown-item"
-                      onSelect={() => router.push("/supervisor-updates")}
-                    >
-                      <NotebookPen size={17} /> Log Daily Site Update
-                    </DropdownMenu.Item>
-                  </DropdownMenu.Content>
-                </DropdownMenu.Portal>
-              </DropdownMenu.Root>
-            )}
-
             {/* Theme Switcher (Light / Dark / System) */}
             <button
               type="button"
@@ -717,14 +666,14 @@ export function AppShell({ children }: { children: ReactNode }) {
             </button>
 
             {/* User Profile Menu */}
-            <DropdownMenu.Root>
+            <DropdownMenu.Root modal={false}>
               <DropdownMenu.Trigger asChild>
                 <button
                   type="button"
                   aria-label="Open user profile menu"
-                  className="flex min-h-[44px] items-center gap-2.5 rounded-[10px] border border-[var(--border)] bg-[var(--card)] px-2.5 text-left transition-colors hover:bg-[var(--surface-hover)] xl:min-w-[176px]"
+                  className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[10px] border border-[var(--border)] bg-[var(--card)] p-1 transition-colors hover:bg-[var(--surface-hover)]"
                 >
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-[var(--primary-soft)] text-[13px] font-semibold text-[var(--primary-text)]">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] bg-[var(--primary-soft)] text-[15px] font-semibold text-[var(--primary-text)]">
                     {user
                       ? user.name
                           .split(" ")
@@ -732,14 +681,6 @@ export function AppShell({ children }: { children: ReactNode }) {
                           .join("")
                           .slice(0, 2)
                       : "··"}
-                  </span>
-                  <span className="hidden leading-tight xl:block">
-                    <span className="block text-[14.5px] font-semibold text-[var(--foreground)]">
-                      {user?.name ?? "…"}
-                    </span>
-                    <span className="block text-[12.5px] text-[var(--muted-foreground)]">
-                      {user?.role ?? ""}
-                    </span>
                   </span>
                 </button>
               </DropdownMenu.Trigger>

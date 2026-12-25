@@ -597,6 +597,7 @@ export function RecordModuleView({ type }: { type: RecordModuleType }) {
           </>
         }
       />
+      {editor === null ? (
       <Panel
         title={`${config.title} Register`}
         subtitle={`${filtered.length} record${filtered.length === 1 ? "" : "s"}`}
@@ -764,7 +765,7 @@ export function RecordModuleView({ type }: { type: RecordModuleType }) {
           />
         )}
       </Panel>
-      {editor !== null && (
+      ) : (
         <RecordEditor
           open
           onClose={() => setEditor(null)}

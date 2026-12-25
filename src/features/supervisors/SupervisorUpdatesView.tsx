@@ -4,7 +4,6 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
-  AppDialog,
   Button,
   ConfirmDialog,
   EmptyState,
@@ -64,7 +63,7 @@ export function SupervisorUpdatesView() {
   const updateRecord = useAppStore((s) => s.updateRecord);
   const deleteRecord = useAppStore((s) => s.deleteRecord);
 
-  const [dialogOpen, setDialogOpen] = useState(false);
+  const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<SupervisorDailyUpdate | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -109,10 +108,15 @@ export function SupervisorUpdatesView() {
     [rows, safePage, pageSize],
   );
 
+  const closeForm = () => {
+    setFormOpen(false);
+    setEditing(null);
+  };
+
   const openNew = () => {
     setEditing(null);
     setDraft(blankDraft());
-    setDialogOpen(true);
+    setFormOpen(true);
   };
 
   const openEdit = (item: SupervisorDailyUpdate) => {
@@ -131,7 +135,7 @@ export function SupervisorUpdatesView() {
       safetyIncidents: String(item.safetyIncidents),
       status: item.status,
     });
-    setDialogOpen(true);
+    setFormOpen(true);
   };
 
   const saveUpdate = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -186,7 +190,7 @@ export function SupervisorUpdatesView() {
         );
         toast.success("Site report submitted.");
       }
-      setDialogOpen(false);
+      setFormOpen(false);
       setEditing(null);
     } catch (error) {
       toast.error(
@@ -217,6 +221,8 @@ export function SupervisorUpdatesView() {
         }
       />
 
+      {!formOpen && (
+        <>
       <div className="stat-grid supervisor-stat-grid">
         <article className="stat-card">
           <div className="stat-head">Reports today</div>
@@ -425,25 +431,15 @@ export function SupervisorUpdatesView() {
           />
         )}
       </Panel>
+        </>
+      )}
 
-      <AppDialog
-        open={dialogOpen}
-        onOpenChange={(open) => {
-          setDialogOpen(open);
-          if (!open) setEditing(null);
-        }}
-        title={editing ? "Edit Site Report" : "New Site Report"}
-        description="Record what happened at the site today and what needs attention tomorrow."
-        footer={
-          <>
-            <Button onClick={() => setDialogOpen(false)}>Cancel</Button>
-            <Button variant="primary" type="submit" form="daily-update-form">
-              {editing ? "Save Changes" : "Save Report"}
-            </Button>
-          </>
-        }
-      >
-        <form id="daily-update-form" onSubmit={saveUpdate}>
+      {formOpen && (
+        <Panel
+          title={editing ? "Edit Site Report" : "New Site Report"}
+          subtitle="Record what happened at the site today and what needs attention tomorrow."
+        >
+        <form onSubmit={saveUpdate}>
           <div className="form-grid two">
             <FormField label="Report Date" required>
               <input
@@ -606,8 +602,17 @@ export function SupervisorUpdatesView() {
               />
             </FormField>
           </div>
+          <div className="action-row" style={{ marginTop: 20, justifyContent: "flex-end" }}>
+            <Button type="button" onClick={closeForm}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary">
+              {editing ? "Save Changes" : "Save Report"}
+            </Button>
+          </div>
         </form>
-      </AppDialog>
+        </Panel>
+      )}
 
       <ConfirmDialog
         open={deletingId !== null}

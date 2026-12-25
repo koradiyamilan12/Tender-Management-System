@@ -8,7 +8,6 @@ import { toast } from "sonner";
 import { z } from "zod";
 import {
   AccessDeniedState,
-  AppDialog,
   Button,
   ErrorState,
   PageHeader,
@@ -144,6 +143,48 @@ export function UsersManagementView() {
         }
       />
 
+      {createOpen ? (
+        <Panel
+          title="Add User"
+          subtitle="Create a sign-in account. Share the temporary password with the user securely."
+        >
+          <FormProvider {...methods}>
+            <form onSubmit={methods.handleSubmit(handleCreate)} noValidate className="space-y-4">
+              <div className="form-grid two">
+                <RhfInput name="name" label="Full Name" required />
+                <RhfInput name="email" label="Email Address" type="email" required />
+                <RhfInput name="password" label="Temporary Password" type="password" required />
+                <RhfSelect
+                  name="role"
+                  label="Role"
+                  required
+                  options={[
+                    { value: "Administrator", label: "Administrator" },
+                    { value: "Supervisor", label: "Supervisor" },
+                    { value: "Viewer", label: "Viewer" },
+                  ]}
+                />
+                <RhfSelect
+                  name="supervisorId"
+                  label="Linked Supervisor (optional)"
+                  options={supervisors.map((s) => ({
+                    value: s.id,
+                    label: `${s.supervisorId} — ${s.name}`,
+                  }))}
+                />
+              </div>
+              <div className="form-actions">
+                <Button type="button" onClick={() => setCreateOpen(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit" variant="primary" loading={methods.formState.isSubmitting}>
+                  Create Account
+                </Button>
+              </div>
+            </form>
+          </FormProvider>
+        </Panel>
+      ) : (
       <Panel
         title="User Accounts"
         subtitle={`${users.length} account${users.length === 1 ? "" : "s"} in this organization`}
@@ -218,6 +259,7 @@ export function UsersManagementView() {
           </div>
         )}
       </Panel>
+      )}
 
       <Panel title="What Each Role Can Do" className="mt-5">
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3 text-[15.5px]">
@@ -242,48 +284,6 @@ export function UsersManagementView() {
         </div>
       </Panel>
 
-      <AppDialog
-        open={createOpen}
-        onOpenChange={setCreateOpen}
-        title="Add User"
-        description="Create a sign-in account. Share the temporary password with the user securely."
-      >
-        <FormProvider {...methods}>
-          <form onSubmit={methods.handleSubmit(handleCreate)} noValidate className="space-y-4">
-            <div className="form-grid two">
-              <RhfInput name="name" label="Full Name" required />
-              <RhfInput name="email" label="Email Address" type="email" required />
-              <RhfInput name="password" label="Temporary Password" type="password" required />
-              <RhfSelect
-                name="role"
-                label="Role"
-                required
-                options={[
-                  { value: "Administrator", label: "Administrator" },
-                  { value: "Supervisor", label: "Supervisor" },
-                  { value: "Viewer", label: "Viewer" },
-                ]}
-              />
-              <RhfSelect
-                name="supervisorId"
-                label="Linked Supervisor (optional)"
-                options={supervisors.map((s) => ({
-                  value: s.id,
-                  label: `${s.supervisorId} — ${s.name}`,
-                }))}
-              />
-            </div>
-            <div className="form-actions">
-              <Button type="button" onClick={() => setCreateOpen(false)}>
-                Cancel
-              </Button>
-              <Button type="submit" variant="primary" loading={methods.formState.isSubmitting}>
-                Create Account
-              </Button>
-            </div>
-          </form>
-        </FormProvider>
-      </AppDialog>
     </>
   );
 }
