@@ -19,6 +19,7 @@ import { FormProvider, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { Button } from "@/components/common/button";
+import { Checkbox } from "@/components/common/checkbox";
 import { apiPost, ApiClientError } from "@/lib/api/client";
 import { useAppStore, type SessionUser } from "@/store/useAppStore";
 
@@ -250,7 +251,7 @@ export function LoginClient() {
               </div>
 
               <label className="remember">
-                <input type="checkbox" {...register("remember")} />
+                <Checkbox {...register("remember")} />
                 Keep me signed in on this device (30 days)
               </label>
 

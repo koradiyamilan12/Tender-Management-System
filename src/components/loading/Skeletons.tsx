@@ -119,7 +119,6 @@ export function TableSkeleton({ rows = 6, cols = 6 }: { rows?: number; cols?: nu
         </div>
         <div className="flex gap-2">
           <SkeletonBlock className="h-10 w-24 rounded-[10px]" />
-          <SkeletonBlock className="h-10 w-36 rounded-[10px]" />
         </div>
       </div>
       <div className="panel">

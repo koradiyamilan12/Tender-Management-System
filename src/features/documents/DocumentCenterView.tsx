@@ -27,6 +27,7 @@ import {
   Panel,
   ProgressBar,
   SearchInput,
+  Select,
   SyncStatusBadge,
 } from "@/components/common";
 import { InlineLoader, TableRowsSkeleton } from "@/components/loading/Skeletons";
@@ -381,29 +382,27 @@ export function DocumentCenterView() {
               value={filter}
               onChange={setFilter}
             />
-            <select
-              className="select"
+            <Select
               aria-label="Filter by category"
               value={category}
-              onChange={(event) => setCategory(event.target.value)}
-            >
-              <option value="">All categories</option>
-              {DOCUMENT_CATEGORIES.map((item) => (
-                <option key={item}>{item}</option>
-              ))}
-            </select>
-            <select
-              className="select"
+              onChange={setCategory}
+              options={[
+                { value: "", label: "All categories" },
+                ...DOCUMENT_CATEGORIES.map((item) => ({ value: item, label: item })),
+              ]}
+            />
+            <Select
               aria-label="Filter by upload status"
               value={syncFilter}
-              onChange={(event) => setSyncFilter(event.target.value)}
-            >
-              <option value="">All statuses</option>
-              <option value="pending">Pending</option>
-              <option value="uploading">Uploading</option>
-              <option value="synced">Ready</option>
-              <option value="failed">Upload failed</option>
-            </select>
+              onChange={setSyncFilter}
+              options={[
+                { value: "", label: "All statuses" },
+                { value: "pending", label: "Pending" },
+                { value: "uploading", label: "Uploading" },
+                { value: "synced", label: "Ready" },
+                { value: "failed", label: "Upload failed" },
+              ]}
+            />
           </div>
           {error && (
             <div className="mb-4 rounded-[12px] border border-[var(--border)] bg-[var(--card)]">
@@ -458,7 +457,7 @@ export function DocumentCenterView() {
                       {item.uploadError}
                     </div>
                   )}
-                  <div className="flex items-center justify-end gap-1.5 border-t border-[var(--border)] pt-2.5">
+                  <div className="flex items-center justify-end gap-2 border-t border-[var(--border)] pt-2.5">
                     <button
                       type="button"
                       className="compact-icon view"
@@ -470,7 +469,7 @@ export function DocumentCenterView() {
                     </button>
                     <button
                       type="button"
-                      className="compact-icon"
+                      className="compact-icon download"
                       title="Download document"
                       aria-label={`Download ${item.title}`}
                       onClick={() => download(item)}
@@ -561,7 +560,7 @@ export function DocumentCenterView() {
                           </button>
                           <button
                             type="button"
-                            className="compact-icon"
+                            className="compact-icon download"
                             title="Download document"
                             aria-label={`Download ${item.title}`}
                             onClick={() => download(item)}
@@ -805,7 +804,7 @@ function DocumentGenerator({
             >
               <FolderOpen size={18} /> Preview
             </Button>
-            <Button type="submit" variant="primary" disabled={busy}>
+            <Button type="submit" variant="excel" disabled={busy}>
               <FileSpreadsheet size={18} /> Generate Excel
             </Button>
           </div>

@@ -10,6 +10,7 @@ export type ButtonVariant =
   | "outline"
   | "ghost"
   | "danger"
+  | "excel"
   | "soft"
   | "link"
   | "icon";

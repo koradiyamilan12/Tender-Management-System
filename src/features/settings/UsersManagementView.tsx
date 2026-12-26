@@ -12,6 +12,7 @@ import {
   ErrorState,
   PageHeader,
   Panel,
+  Select,
   StatusBadge,
 } from "@/components/common";
 import { TableRowsSkeleton } from "@/components/loading/Skeletons";
@@ -29,7 +30,6 @@ interface ManagedUser {
   role: Role;
   isActive: boolean;
   supervisorId: string | null;
-  isDemo: boolean;
   lastLoginAt: string | null;
   createdAt: string;
 }
@@ -216,28 +216,28 @@ export function UsersManagementView() {
                       <span className="small muted font-mono">{u.email}</span>
                     </td>
                     <td>
-                      <select
-                        className="select"
-                        style={{ minHeight: 36, width: 165 }}
+                      <Select
+                        size="sm"
+                        style={{ width: 165 }}
                         aria-label={`Role for ${u.name}`}
                         value={u.role}
                         disabled={u.id === currentUser.id}
-                        onChange={(e) => void changeRole(u, e.target.value as Role)}
-                      >
-                        <option value="Administrator">Administrator</option>
-                        <option value="Supervisor">Supervisor</option>
-                        <option value="Viewer">Viewer</option>
-                      </select>
+                        onChange={(value) => void changeRole(u, value as Role)}
+                        options={[
+                          { value: "Administrator", label: "Administrator" },
+                          { value: "Supervisor", label: "Supervisor" },
+                          { value: "Viewer", label: "Viewer" },
+                        ]}
+                      />
                     </td>
                     <td>
                       <StatusBadge status={u.isActive ? "Active" : "Inactive"} />
-                      {u.isDemo && <span className="badge draft ml-1.5">Demo</span>}
                     </td>
                     <td>{u.lastLoginAt ? dateTime(u.lastLoginAt) : "Never"}</td>
                     <td>
                       <Button
                         className="sm"
-                        variant={u.isActive ? "secondary" : "primary"}
+                        variant={u.isActive ? "danger" : "primary"}
                         disabled={u.id === currentUser.id}
                         onClick={() => void toggleActive(u)}
                       >

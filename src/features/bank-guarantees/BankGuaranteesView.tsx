@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Download, Eye, Landmark, Pencil, Plus, Trash2 } from "lucide-react";
+import { Eye, FileSpreadsheet, Landmark, Pencil, Plus, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -15,6 +15,7 @@ import {
   PageHeader,
   Panel,
   SearchInput,
+  Select,
   StatusBadge,
 } from "@/components/common";
 import { InlineLoader, TableRowsSkeleton } from "@/components/loading/Skeletons";
@@ -298,7 +299,7 @@ export function BankGuaranteesView() {
         actions={
           <>
             <Button
-              variant="secondary"
+              variant="excel"
               onClick={() =>
                 downloadXlsx(exportRows, "bank-guarantees", {
                   title: "Bank Guarantees Register",
@@ -306,7 +307,7 @@ export function BankGuaranteesView() {
                 })
               }
             >
-              <Download /> Excel
+              <FileSpreadsheet /> Excel
             </Button>
             {isAdmin && (
               <Button variant="primary" onClick={() => setEditor("new")}>
@@ -328,19 +329,18 @@ export function BankGuaranteesView() {
             value={query}
             onChange={setQuery}
           />
-          <select
-            className="select"
+          <Select
             aria-label="Filter by status"
             value={status}
-            onChange={(event) => setStatus(event.target.value)}
-          >
-            <option value="">All statuses</option>
-            {guaranteeStatuses.map((item) => (
-              <option key={item.value} value={item.value}>
-                {item.label}
-              </option>
-            ))}
-          </select>
+            onChange={setStatus}
+            options={[
+              { value: "", label: "All statuses" },
+              ...guaranteeStatuses.map((item) => ({
+                value: item.value,
+                label: item.label,
+              })),
+            ]}
+          />
         </div>
         {error && (
           <div className="mb-4 rounded-[12px] border border-[var(--border)] bg-[var(--card)]">

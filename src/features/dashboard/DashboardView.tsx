@@ -8,7 +8,6 @@ import {
   ClipboardList,
   FileText,
   IndianRupee,
-  NotebookPen,
   ReceiptIndianRupee,
   RefreshCw,
   ShieldAlert,
@@ -43,7 +42,6 @@ export function DashboardView({
   const { data: summary, loading, error, reload } = useDashboardSummary(initialData);
 
   const isAdmin = user?.role === "Administrator";
-  const isViewer = user?.role === "Viewer";
   const hasLoadedOnce =
     Boolean(initialData) ||
     summary.total > 0 ||
@@ -95,11 +93,6 @@ export function DashboardView({
             >
               <RefreshCw size={17} />
             </IconButton>
-            {!isViewer && !isAdmin && (
-              <Link className="btn primary" href="/supervisor-updates">
-                <NotebookPen size={17} /> Log Site Update
-              </Link>
-            )}
           </>
         }
       />

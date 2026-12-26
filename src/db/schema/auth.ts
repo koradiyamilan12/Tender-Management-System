@@ -26,7 +26,6 @@ export const users = sqliteTable(
       .default("Viewer"),
     isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
     supervisorId: text("supervisor_id"),
-    isDemo: integer("is_demo", { mode: "boolean" }).notNull().default(false),
     lastLoginAt: text("last_login_at"),
     createdAt: text("created_at").notNull(),
     updatedAt: text("updated_at").notNull(),

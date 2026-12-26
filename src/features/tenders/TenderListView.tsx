@@ -26,7 +26,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   Button,
+  Checkbox,
   ConfirmDialog,
+  DatePicker,
   EmptyState,
   ErrorState,
   FilterChip,
@@ -34,6 +36,7 @@ import {
   PageHeader,
   Panel,
   SearchInput,
+  Select,
   StatusBadge,
 } from "@/components/common";
 import { InlineLoader, TableRowsSkeleton } from "@/components/loading/Skeletons";
@@ -207,21 +210,18 @@ export function TenderListView() {
         enableHiding: false,
         enableSorting: false,
         header: ({ table }) => (
-          <input
-            type="checkbox"
+          <Checkbox
             aria-label="Select all rows"
             checked={table.getIsAllPageRowsSelected()}
+            indeterminate={table.getIsSomePageRowsSelected() && !table.getIsAllPageRowsSelected()}
             onChange={table.getToggleAllPageRowsSelectedHandler()}
-            className="h-4.5 w-4.5 accent-[var(--primary)]"
           />
         ),
         cell: ({ row }) => (
-          <input
-            type="checkbox"
+          <Checkbox
             aria-label={`Select ${row.original.tenderId}`}
             checked={row.getIsSelected()}
             onChange={row.getToggleSelectedHandler()}
-            className="h-4.5 w-4.5 accent-[var(--primary)]"
           />
         ),
       },
@@ -365,7 +365,7 @@ export function TenderListView() {
         description="Search, filter, export, and track every tender in the register."
         actions={
           <>
-            <Button onClick={() => void handleExport()}>
+            <Button variant="excel" onClick={() => void handleExport()}>
               <FileSpreadsheet /> Excel
             </Button>
             {isAdmin && (
@@ -411,51 +411,47 @@ export function TenderListView() {
             value={searchInput}
             onChange={setSearchInput}
           />
-          <select
-            className="select"
+          <Select
             aria-label="Filter by status"
             value={status}
-            onChange={(event) => setStatus(event.target.value)}
-          >
-            <option value="">All statuses</option>
-            {[
-              "Draft",
-              "Submitted",
-              "Pending",
-              "Under Review",
-              "Approved",
-              "Rejected",
-              "Completed",
-              "In Progress",
-            ].map((item) => (
-              <option key={item}>{item}</option>
-            ))}
-          </select>
-          <select
-            className="select"
+            onChange={setStatus}
+            options={[
+              { value: "", label: "All statuses" },
+              ...[
+                "Draft",
+                "Submitted",
+                "Pending",
+                "Under Review",
+                "Approved",
+                "Rejected",
+                "Completed",
+                "In Progress",
+              ].map((item) => ({ value: item, label: item })),
+            ]}
+          />
+          <Select
             aria-label="Filter by department"
             value={department}
-            onChange={(event) => setDepartment(event.target.value)}
-          >
-            <option value="">All departments</option>
-            {departments.map((item) => (
-              <option key={item}>{item}</option>
-            ))}
-          </select>
-          <input
-            className="input"
-            type="date"
+            onChange={setDepartment}
+            options={[
+              { value: "", label: "All departments" },
+              ...departments.map((item) => ({ value: item, label: item })),
+            ]}
+          />
+          <DatePicker
             aria-label="From application date"
+            placeholder="From date"
             value={from}
-            onChange={(event) => setFrom(event.target.value)}
+            max={to || undefined}
+            onChange={setFrom}
             title="From application date"
           />
-          <input
-            className="input"
-            type="date"
+          <DatePicker
             aria-label="To application date"
+            placeholder="To date"
             value={to}
-            onChange={(event) => setTo(event.target.value)}
+            min={from || undefined}
+            onChange={setTo}
             title="To application date"
           />
         </div>
@@ -490,6 +486,7 @@ export function TenderListView() {
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 className="sm"
+                variant="excel"
                 onClick={() =>
                   downloadXlsx(exportRows(selectedRows), "selected-tenders", {
                     title: "Selected Tenders",
@@ -523,11 +520,10 @@ export function TenderListView() {
               .filter((column) => column.getCanHide())
               .map((column) => (
                 <label key={column.id} className="inline-flex min-h-[32px] cursor-pointer items-center gap-2">
-                  <input
-                    type="checkbox"
+                  <Checkbox
+                    size="sm"
                     checked={column.getIsVisible()}
                     onChange={column.getToggleVisibilityHandler()}
-                    className="h-4 w-4 accent-[var(--primary)]"
                   />
                   {columnLabels[column.id] ?? column.id}
                 </label>
@@ -580,13 +576,13 @@ export function TenderListView() {
                         <span>{item.supervisorName}</span>
                       </div>
                     </div>
-                    <div className="flex items-center justify-end gap-1.5 border-t border-[var(--border)] pt-2.5">
-                      <Button className="sm" onClick={() => router.push(`/tenders/${item.id}`)}>
+                    <div className="flex items-center justify-end gap-2 border-t border-[var(--border)] pt-2.5">
+                      <Button className="sm" variant="primary" onClick={() => router.push(`/tenders/${item.id}`)}>
                         <Eye size={16} /> View
                       </Button>
                       {isAdmin && (
                         <>
-                          <Button className="sm" onClick={() => router.push(`/tenders/${item.id}/edit`)}>
+                          <Button className="sm" variant="excel" onClick={() => router.push(`/tenders/${item.id}/edit`)}>
                             <Pencil size={16} /> Edit
                           </Button>
                           <button
@@ -662,19 +658,17 @@ export function TenderListView() {
                 Showing {startIndex}–{endIndex} of {total} records
               </span>
               <div className="pagination">
-                <select
-                  className="select"
-                  style={{ width: 112, minHeight: 36 }}
+                <Select
+                  size="sm"
+                  style={{ width: 120 }}
                   aria-label="Rows per page"
-                  value={pageSize}
-                  onChange={(event) => setPageSize(Number(event.target.value))}
-                >
-                  {[25, 50, 100].map((size) => (
-                    <option key={size} value={size}>
-                      {size} / page
-                    </option>
-                  ))}
-                </select>
+                  value={String(pageSize)}
+                  onChange={(value) => setPageSize(Number(value))}
+                  options={[25, 50, 100].map((size) => ({
+                    value: String(size),
+                    label: `${size} / page`,
+                  }))}
+                />
                 <Button
                   className="sm"
                   onClick={() => setPage((p) => Math.max(1, p - 1))}

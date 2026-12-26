@@ -118,7 +118,7 @@ async function main() {
 
     `INSERT OR IGNORE INTO users
       (id, org_id, name, email, password_hash, role,
-       is_active, is_demo, created_at, updated_at)
+       is_active, created_at, updated_at)
       VALUES (
         'user-admin',
         ${esc(orgId)},
@@ -127,7 +127,6 @@ async function main() {
         ${esc(adminHash)},
         'Administrator',
         1,
-        ${isRemote ? 0 : 1},
         ${esc(now)},
         ${esc(now)}
       );`,
@@ -140,21 +139,21 @@ async function main() {
     lines.push(
       `INSERT OR IGNORE INTO users
         (id, org_id, name, email, password_hash, role,
-         is_active, supervisor_id, is_demo, created_at, updated_at)
+         is_active, supervisor_id, created_at, updated_at)
         VALUES (
           'user-supervisor', ${esc(orgId)}, 'Amit Patel',
           'supervisor@tenderflow.local', ${esc(supHash)},
-          'Supervisor', 1, 'supervisor-1', 1,
+          'Supervisor', 1, 'supervisor-1',
           ${esc(now)}, ${esc(now)}
         );`,
 
       `INSERT OR IGNORE INTO users
         (id, org_id, name, email, password_hash, role,
-         is_active, is_demo, created_at, updated_at)
+         is_active, created_at, updated_at)
         VALUES (
           'user-viewer', ${esc(orgId)}, 'Viewer Auditor',
           'viewer@tenderflow.local', ${esc(viewerHash)},
-          'Viewer', 1, 1, ${esc(now)}, ${esc(now)}
+          'Viewer', 1, ${esc(now)}, ${esc(now)}
         );`,
     );
 

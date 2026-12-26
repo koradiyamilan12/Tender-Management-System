@@ -12,6 +12,7 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
   Button,
+  Checkbox,
   PageHeader,
   Panel,
   ProgressBar,
@@ -328,8 +329,7 @@ export function SettingsView() {
 
           <div className="form-grid one mt-4">
             <label className="remember">
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={settings.sidebarCollapsed}
                 onChange={(e) => updateSettings({ sidebarCollapsed: e.target.checked })}
               />

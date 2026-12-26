@@ -6,12 +6,14 @@ import { toast } from "sonner";
 import {
   Button,
   ConfirmDialog,
+  DatePicker,
   EmptyState,
   ErrorState,
   FormField,
   PageHeader,
   Panel,
   SearchInput,
+  Select,
   StatusBadge,
 } from "@/components/common";
 import { InlineLoader, TableRowsSkeleton } from "@/components/loading/Skeletons";
@@ -260,39 +262,33 @@ export function SupervisorUpdatesView() {
             placeholder="Search reports, work, issues…"
             ariaLabel="Search daily updates"
           />
-          <input
-            className="input"
-            type="date"
+          <DatePicker
             value={dateFilter}
-            onChange={(event) => setDateFilter(event.target.value)}
+            onChange={setDateFilter}
+            placeholder="All dates"
             aria-label="Filter by date"
           />
-          <select
-            className="select"
+          <Select
             value={siteFilter}
-            onChange={(event) => setSiteFilter(event.target.value)}
+            onChange={setSiteFilter}
             aria-label="Filter by site"
-          >
-            <option value="">All sites</option>
-            {sites.map((site) => (
-              <option value={site.id} key={site.id}>
-                {site.name}
-              </option>
-            ))}
-          </select>
-          <select
-            className="select"
+            options={[
+              { value: "", label: "All sites" },
+              ...sites.map((site) => ({ value: site.id, label: site.name })),
+            ]}
+          />
+          <Select
             value={supervisorFilter}
-            onChange={(event) => setSupervisorFilter(event.target.value)}
+            onChange={setSupervisorFilter}
             aria-label="Filter by supervisor"
-          >
-            <option value="">All supervisors</option>
-            {supervisors.map((supervisor) => (
-              <option value={supervisor.id} key={supervisor.id}>
-                {supervisor.name}
-              </option>
-            ))}
-          </select>
+            options={[
+              { value: "", label: "All supervisors" },
+              ...supervisors.map((supervisor) => ({
+                value: supervisor.id,
+                label: supervisor.name,
+              })),
+            ]}
+          />
         </div>
 
         {error && (
@@ -442,65 +438,49 @@ export function SupervisorUpdatesView() {
         <form onSubmit={saveUpdate}>
           <div className="form-grid two">
             <FormField label="Report Date" required>
-              <input
-                className="input"
-                type="date"
+              <DatePicker
                 required
                 value={draft.reportDate}
-                onChange={(event) =>
-                  setDraft({ ...draft, reportDate: event.target.value })
-                }
+                onChange={(value) => setDraft({ ...draft, reportDate: value })}
+                aria-label="Report date"
               />
             </FormField>
             <FormField label="Supervisor" required>
-              <select
-                className="select"
+              <Select
                 required
                 value={draft.supervisorId}
-                onChange={(event) =>
-                  setDraft({ ...draft, supervisorId: event.target.value })
-                }
-              >
-                <option value="">Select supervisor</option>
-                {supervisors.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name} — {item.designation}
-                  </option>
-                ))}
-              </select>
+                onChange={(value) => setDraft({ ...draft, supervisorId: value })}
+                placeholder="Select supervisor"
+                options={supervisors.map((item) => ({
+                  value: item.id,
+                  label: `${item.name} — ${item.designation}`,
+                }))}
+              />
             </FormField>
             <FormField label="Site" required>
-              <select
-                className="select"
+              <Select
                 required
                 value={draft.siteId}
-                onChange={(event) =>
-                  setDraft({ ...draft, siteId: event.target.value })
-                }
-              >
-                <option value="">Select site</option>
-                {sites.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name}
-                  </option>
-                ))}
-              </select>
+                onChange={(value) => setDraft({ ...draft, siteId: value })}
+                placeholder="Select site"
+                options={sites.map((item) => ({
+                  value: item.id,
+                  label: item.name,
+                }))}
+              />
             </FormField>
             <FormField label="Work order (optional)">
-              <select
-                className="select"
+              <Select
                 value={draft.workOrderId}
-                onChange={(event) =>
-                  setDraft({ ...draft, workOrderId: event.target.value })
-                }
-              >
-                <option value="">No work order selected</option>
-                {workOrders.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.workOrderNumber} — {item.siteName}
-                  </option>
-                ))}
-              </select>
+                onChange={(value) => setDraft({ ...draft, workOrderId: value })}
+                options={[
+                  { value: "", label: "No work order selected" },
+                  ...workOrders.map((item) => ({
+                    value: item.id,
+                    label: `${item.workOrderNumber} — ${item.siteName}`,
+                  })),
+                ]}
+              />
             </FormField>
             <FormField label="Progress Completed (%)" required>
               <input
@@ -530,20 +510,21 @@ export function SupervisorUpdatesView() {
               />
             </FormField>
             <FormField label="Status" required>
-              <select
-                className="select"
+              <Select
+                required
                 value={draft.status}
-                onChange={(event) =>
+                onChange={(value) =>
                   setDraft({
                     ...draft,
-                    status: event.target.value as UpdateDraft["status"],
+                    status: value as UpdateDraft["status"],
                   })
                 }
-              >
-                <option>On Track</option>
-                <option>Delayed</option>
-                <option>Blocked</option>
-              </select>
+                options={[
+                  { value: "On Track", label: "On Track" },
+                  { value: "Delayed", label: "Delayed" },
+                  { value: "Blocked", label: "Blocked" },
+                ]}
+              />
             </FormField>
             <FormField label="Safety Incidents" required>
               <input

@@ -17,7 +17,7 @@ import {
   subWeeks,
 } from "date-fns";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { Button, ErrorState, PageHeader, Panel } from "@/components/common";
+import { Button, ErrorState, PageHeader, Panel, Select } from "@/components/common";
 import { CalendarSkeleton } from "@/components/loading/Skeletons";
 import { apiGet } from "@/lib/api/client";
 import { useAppStore } from "@/store/useAppStore";
@@ -173,73 +173,64 @@ export function DeadlineCalendarView() {
       </div>
 
       <div className="calendar-filters">
-        <select
-          className="select"
+        <Select
           aria-label="Filter by date"
           value={quick}
-          onChange={(event) => setQuick(event.target.value as QuickFilter)}
-        >
-          <option value="all">All dates</option>
-          <option value="today">Today</option>
-          <option value="week">This week</option>
-          <option value="overdue">Overdue</option>
-        </select>
-        <select
-          className="select"
+          onChange={(value) => setQuick(value as QuickFilter)}
+          options={[
+            { value: "all", label: "All dates" },
+            { value: "today", label: "Today" },
+            { value: "week", label: "This week" },
+            { value: "overdue", label: "Overdue" },
+          ]}
+        />
+        <Select
           aria-label="Filter by event type"
           value={eventType}
-          onChange={(event) => setEventType(event.target.value)}
-        >
-          <option value="all">All event types</option>
-          {eventTypes.map((item) => (
-            <option key={item} value={item}>
-              {eventTypeLabels[item] ?? item}
-            </option>
-          ))}
-        </select>
-        <select
-          className="select"
+          onChange={setEventType}
+          options={[
+            { value: "all", label: "All event types" },
+            ...eventTypes.map((item) => ({
+              value: item,
+              label: eventTypeLabels[item] ?? item,
+            })),
+          ]}
+        />
+        <Select
           aria-label="Filter by urgency"
           value={urgency}
-          onChange={(event) => setUrgency(event.target.value)}
-        >
-          <option value="all">All urgency</option>
-          {(["overdue", "dueSoon", "scheduled", "completed"] as CalendarEventUrgency[]).map(
-            (item) => (
-              <option key={item} value={item}>
-                {item === "dueSoon"
-                  ? "Due within 7 days"
-                  : item[0].toUpperCase() + item.slice(1)}
-              </option>
+          onChange={setUrgency}
+          options={[
+            { value: "all", label: "All urgency" },
+            ...(["overdue", "dueSoon", "scheduled", "completed"] as CalendarEventUrgency[]).map(
+              (item) => ({
+                value: item,
+                label:
+                  item === "dueSoon"
+                    ? "Due within 7 days"
+                    : item[0].toUpperCase() + item.slice(1),
+              }),
             ),
-          )}
-        </select>
-        <select
-          className="select"
+          ]}
+        />
+        <Select
           aria-label="Filter by department"
           value={department}
-          onChange={(event) => setDepartment(event.target.value)}
-        >
-          <option value="all">All departments</option>
-          {departments.map((item) => (
-            <option key={item} value={item}>
-              {item}
-            </option>
-          ))}
-        </select>
-        <select
-          className="select"
+          onChange={setDepartment}
+          options={[
+            { value: "all", label: "All departments" },
+            ...departments.map((item) => ({ value: item, label: item })),
+          ]}
+        />
+        <Select
           aria-label="Filter by site"
           value={site}
-          onChange={(event) => setSite(event.target.value)}
-        >
-          <option value="all">All sites</option>
-          {sitesList.map((item) => (
-            <option key={item} value={item}>
-              {item}
-            </option>
-          ))}
-        </select>
+          onChange={setSite}
+          options={[
+            { value: "all", label: "All sites" },
+            ...sitesList.map((item) => ({ value: item, label: item })),
+          ]}
+        />
       </div>
 
       {loading && events.length === 0 ? (

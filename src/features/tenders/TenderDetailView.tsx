@@ -418,7 +418,7 @@ export function TenderDetailView({ id }: { id: string }) {
         </Button>
         {user?.role === "Administrator" && (
           <Button
-            variant="secondary"
+            variant="excel"
             onClick={() => router.push(`/tenders/${tender.id}/edit`)}
           >
             <Pencil /> Edit

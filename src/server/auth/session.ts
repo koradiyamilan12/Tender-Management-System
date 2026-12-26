@@ -21,7 +21,6 @@ export interface AuthUser {
   email: string;
   role: Role;
   supervisorId: string | null;
-  isDemo: boolean;
 }
 
 export interface AuthenticatedSession {
@@ -138,7 +137,6 @@ export const getSessionFromToken = cache(async function getSessionFromToken(
       role: users.role,
       supervisorId: users.supervisorId,
       isActive: users.isActive,
-      isDemo: users.isDemo,
     })
     .from(sessions)
     .innerJoin(users, eq(sessions.userId, users.id))
@@ -158,7 +156,6 @@ export const getSessionFromToken = cache(async function getSessionFromToken(
       email: row.email,
       role: row.role as Role,
       supervisorId: row.supervisorId ?? null,
-      isDemo: Boolean(row.isDemo),
     },
   };
 });

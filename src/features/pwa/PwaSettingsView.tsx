@@ -15,6 +15,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
   Button,
+  Checkbox,
   ConfirmDialog,
   PageHeader,
   Panel,
@@ -312,7 +313,7 @@ export function PwaSettingsView() {
             <Button onClick={() => void handleVerifyNetwork()} disabled={checkingNetwork}>
               <Wifi size={18} /> {checkingNetwork ? "Checking…" : "Check Connection"}
             </Button>
-            <Button onClick={() => setClearCacheConfirm(true)}>
+            <Button variant="danger" onClick={() => setClearCacheConfirm(true)}>
               <Trash2 size={18} /> Clear Temporary Files
             </Button>
           </div>
@@ -379,9 +380,8 @@ export function PwaSettingsView() {
                 key={cat.key}
                 className="flex cursor-pointer items-start gap-3 rounded-[10px] border border-[var(--border)] bg-[var(--surface-elevated)] p-3.5 transition-colors hover:border-[var(--border-strong)]"
               >
-                <input
-                  type="checkbox"
-                  className="mt-1 h-[18px] w-[18px] accent-[var(--primary)]"
+                <Checkbox
+                  className="mt-0.5"
                   checked={notifPrefs[cat.key]}
                   onChange={(e) => void handleToggleNotifCategory(cat.key, e.target.checked)}
                 />

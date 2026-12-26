@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Download, Pencil, Plus, Trash2, XCircle } from "lucide-react";
+import { Check, FileSpreadsheet, Pencil, Plus, Trash2, XCircle } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -12,6 +12,7 @@ import {
   PageHeader,
   Panel,
   SearchInput,
+  Select,
   StatusBadge,
 } from "@/components/common";
 import { InlineLoader, TableRowsSkeleton } from "@/components/loading/Skeletons";
@@ -578,7 +579,7 @@ export function RecordModuleView({ type }: { type: RecordModuleType }) {
         actions={
           <>
             <Button
-              variant="secondary"
+              variant="excel"
               onClick={() =>
                 downloadXlsx(
                   filtered.map((item) => item as unknown as Record<string, unknown>),
@@ -587,7 +588,7 @@ export function RecordModuleView({ type }: { type: RecordModuleType }) {
                 )
               }
             >
-              <Download /> Excel
+              <FileSpreadsheet /> Excel
             </Button>
             {canWrite && (
               <Button variant="primary" onClick={() => setEditor("new")}>
@@ -653,7 +654,7 @@ export function RecordModuleView({ type }: { type: RecordModuleType }) {
                             <>
                               <button
                                 type="button"
-                                className="compact-icon success"
+                                className="compact-icon view"
                                 title="Verify payment"
                                 aria-label={`Verify payment ${String((record as unknown as Record<string, unknown>).paymentId ?? record.id)}`}
                                 onClick={() => verifyPayment(record as Payment, true)}
@@ -662,7 +663,7 @@ export function RecordModuleView({ type }: { type: RecordModuleType }) {
                               </button>
                               <button
                                 type="button"
-                                className="compact-icon danger"
+                                className="compact-icon warning"
                                 title="Reject payment"
                                 aria-label={`Reject payment ${String((record as unknown as Record<string, unknown>).paymentId ?? record.id)}`}
                                 onClick={() => verifyPayment(record as Payment, false)}
@@ -711,22 +712,20 @@ export function RecordModuleView({ type }: { type: RecordModuleType }) {
               records
             </span>
             <div className="pagination">
-              <select
-                className="select"
-                style={{ width: 112, minHeight: 36 }}
+              <Select
+                size="sm"
+                style={{ width: 120 }}
                 aria-label="Rows per page"
-                value={pageSize}
-                onChange={(event) => {
-                  setPageSize(Number(event.target.value));
+                value={String(pageSize)}
+                onChange={(value) => {
+                  setPageSize(Number(value));
                   setPage(1);
                 }}
-              >
-                {[10, 25, 50, 100].map((size) => (
-                  <option key={size} value={size}>
-                    {size} / page
-                  </option>
-                ))}
-              </select>
+                options={[10, 25, 50, 100].map((size) => ({
+                  value: String(size),
+                  label: `${size} / page`,
+                }))}
+              />
               <Button className="sm" onClick={() => setPage(safePage - 1)} disabled={safePage <= 1}>
                 Previous
               </Button>

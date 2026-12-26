@@ -15,7 +15,6 @@ import {
 } from "@/server/auth/throttle";
 import { assertSameOrigin } from "@/server/auth/csrf";
 import { verifyPassword } from "@/server/auth/password";
-import { isProductionRuntime } from "@/server/cloudflare/env";
 import {
   ApiError,
   createRequestId,
@@ -53,16 +52,6 @@ export async function POST(request: Request) {
       throw new ApiError(401, "INVALID_CREDENTIALS", "Invalid email or password.");
     }
 
-    // Disallow demo accounts strictly in production runtime (APP_ENV="production").
-    if (user.isDemo && (await isProductionRuntime())) {
-      await recordLoginFailure(email, ip);
-      throw new ApiError(
-        403,
-        "DEMO_DISABLED",
-        "Demo accounts are disabled in production environments.",
-      );
-    }
-
     const valid = await verifyPassword(parsed.password, user.passwordHash);
     if (!valid) {
       await recordLoginFailure(email, ip);
@@ -87,7 +76,6 @@ export async function POST(request: Request) {
         email: user.email,
         role: user.role,
         supervisorId: user.supervisorId ?? null,
-        isDemo: Boolean(user.isDemo),
       },
       action: "User signed in",
       module: "Authentication",
@@ -105,7 +93,6 @@ export async function POST(request: Request) {
           email: user.email,
           role: user.role,
           supervisorId: user.supervisorId ?? null,
-          isDemo: Boolean(user.isDemo),
         },
         csrfToken: session.csrfToken,
         expiresAt: session.expiresAt,

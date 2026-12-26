@@ -4,7 +4,7 @@ import { CheckCheck } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Button, EmptyState, ErrorState, PageHeader, Panel } from "@/components/common";
+import { Button, EmptyState, ErrorState, PageHeader, Panel, Select } from "@/components/common";
 import { InlineLoader, NotificationSkeleton } from "@/components/loading/Skeletons";
 import { useNotificationsData } from "@/hooks/useDbQueries";
 import { useAppStore } from "@/store/useAppStore";
@@ -59,24 +59,24 @@ export function NotificationsView() {
         actions={loading && notices.length > 0 ? <InlineLoader label="Refreshing…" /> : undefined}
       >
         <div className="toolbar" style={{ marginBottom: 14 }}>
-          <select
-            className="select"
-            style={{ width: 190 }}
+          <Select
+            style={{ width: 200 }}
             value={filter}
-            onChange={(event) => {
-              setFilter(event.target.value);
+            onChange={(value) => {
+              setFilter(value);
               setPage(1);
             }}
             aria-label="Filter notifications"
-          >
-            <option value="all">All notifications</option>
-            <option value="unread">Unread</option>
-            <option value="deadline">Deadlines</option>
-            <option value="approval">Approvals</option>
-            <option value="payment">Payments</option>
-            <option value="agreement">Agreements</option>
-            <option value="work">Work Orders</option>
-          </select>
+            options={[
+              { value: "all", label: "All notifications" },
+              { value: "unread", label: "Unread" },
+              { value: "deadline", label: "Deadlines" },
+              { value: "approval", label: "Approvals" },
+              { value: "payment", label: "Payments" },
+              { value: "agreement", label: "Agreements" },
+              { value: "work", label: "Work Orders" },
+            ]}
+          />
         </div>
         {error && (
           <div className="mb-4 rounded-[12px] border border-[var(--border)] bg-[var(--card)]">

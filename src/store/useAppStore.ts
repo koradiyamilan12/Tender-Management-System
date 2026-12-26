@@ -62,7 +62,6 @@ export const API_ENDPOINT_FOR_MODULE: Record<ModuleKey, string> = {
 export interface SessionUser extends User {
   orgId?: string;
   supervisorId?: string | null;
-  isDemo?: boolean;
 }
 
 type StoreState = {

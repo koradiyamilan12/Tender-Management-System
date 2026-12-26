@@ -2,7 +2,7 @@
 
 import { AlertTriangle, FileSpreadsheet, Search, ShieldCheck } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Button, ErrorState, PageHeader, Panel, StatCard } from "@/components/common";
+import { Button, DatePicker, ErrorState, PageHeader, Panel, Select, StatCard } from "@/components/common";
 import { InlineLoader, TableRowsSkeleton } from "@/components/loading/Skeletons";
 import { apiGet } from "@/lib/api/client";
 import type { Tender } from "@/types/domain";
@@ -95,7 +95,7 @@ export function ReportsView() {
         description="Tender reports by department, status, and date. Export to Excel."
         actions={
           <Button
-            variant="secondary"
+            variant="excel"
             onClick={() =>
               void downloadXlsx(rows, "tender-registration-report", {
                 title: "Tender Registration Report",
@@ -109,41 +109,37 @@ export function ReportsView() {
       />
       <Panel title="Report Filters">
         <div className="filter-grid">
-          <select
-            className="select"
+          <Select
             aria-label="Filter by department"
             value={department}
-            onChange={(e) => setDepartment(e.target.value)}
-          >
-            <option value="">All departments</option>
-            {departments.map((item) => (
-              <option key={item}>{item}</option>
-            ))}
-          </select>
-          <select
-            className="select"
+            onChange={setDepartment}
+            options={[
+              { value: "", label: "All departments" },
+              ...departments.map((item) => ({ value: item, label: item })),
+            ]}
+          />
+          <Select
             aria-label="Filter by status"
             value={status}
-            onChange={(e) => setStatus(e.target.value)}
-          >
-            <option value="">All tender statuses</option>
-            {statuses.map((item) => (
-              <option key={item}>{item}</option>
-            ))}
-          </select>
-          <input
-            className="input"
-            type="date"
-            aria-label="From application date"
-            value={from}
-            onChange={(e) => setFrom(e.target.value)}
+            onChange={setStatus}
+            options={[
+              { value: "", label: "All tender statuses" },
+              ...statuses.map((item) => ({ value: item, label: item })),
+            ]}
           />
-          <input
-            className="input"
-            type="date"
+          <DatePicker
+            aria-label="From application date"
+            placeholder="From date"
+            value={from}
+            max={to || undefined}
+            onChange={setFrom}
+          />
+          <DatePicker
             aria-label="To application date"
+            placeholder="To date"
             value={to}
-            onChange={(e) => setTo(e.target.value)}
+            min={from || undefined}
+            onChange={setTo}
           />
         </div>
       </Panel>

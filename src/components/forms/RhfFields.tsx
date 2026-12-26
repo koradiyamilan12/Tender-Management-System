@@ -1,8 +1,10 @@
 "use client";
 
 import { useId } from "react";
-import { useFormContext } from "react-hook-form";
+import { Controller, useFormContext } from "react-hook-form";
+import { DatePicker } from "@/components/common/date-picker";
 import { FormField } from "@/components/common/form-field";
+import { Select } from "@/components/common/select";
 
 export function RhfInput({
   name,
@@ -29,6 +31,7 @@ export function RhfInput({
 }) {
   const inputId = useId();
   const {
+    control,
     register,
     formState: { errors },
   } = useFormContext();
@@ -43,18 +46,40 @@ export function RhfInput({
       hint={hint}
       error={errorText}
     >
-      <input
-        id={inputId}
-        className="input"
-        type={type}
-        placeholder={placeholder}
-        readOnly={readOnly}
-        step={step}
-        min={min}
-        max={max}
-        aria-invalid={Boolean(errorText) || undefined}
-        {...register(name, type === "number" ? { valueAsNumber: true } : undefined)}
-      />
+      {type === "date" ? (
+        <Controller
+          name={name}
+          control={control}
+          render={({ field }) => (
+            <DatePicker
+              id={inputId}
+              name={field.name}
+              value={typeof field.value === "string" ? field.value : String(field.value ?? "")}
+              onChange={field.onChange}
+              onBlur={field.onBlur}
+              placeholder={placeholder ?? "Pick a date"}
+              readOnly={readOnly}
+              required={required}
+              min={typeof min === "string" ? min : undefined}
+              max={typeof max === "string" ? max : undefined}
+              aria-invalid={Boolean(errorText) || undefined}
+            />
+          )}
+        />
+      ) : (
+        <input
+          id={inputId}
+          className="input"
+          type={type}
+          placeholder={placeholder}
+          readOnly={readOnly}
+          step={step}
+          min={min}
+          max={max}
+          aria-invalid={Boolean(errorText) || undefined}
+          {...register(name, type === "number" ? { valueAsNumber: true } : undefined)}
+        />
+      )}
     </FormField>
   );
 }
@@ -116,11 +141,15 @@ export function RhfSelect({
 }) {
   const inputId = useId();
   const {
-    register,
+    control,
     formState: { errors },
   } = useFormContext();
   const fieldError = errors[name]?.message;
   const errorText = typeof fieldError === "string" ? fieldError : undefined;
+  const hasEmptyOption = options.some((option) => option.value === "");
+  const menuOptions = !required && !hasEmptyOption
+    ? [{ value: "", label: placeholder }, ...options]
+    : options;
 
   return (
     <FormField
@@ -130,19 +159,23 @@ export function RhfSelect({
       hint={hint}
       error={errorText}
     >
-      <select
-        id={inputId}
-        className="select"
-        aria-invalid={Boolean(errorText) || undefined}
-        {...register(name)}
-      >
-        <option value="">{placeholder}</option>
-        {options.map((option) => (
-          <option value={option.value} key={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
+      <Controller
+        name={name}
+        control={control}
+        render={({ field }) => (
+          <Select
+            id={inputId}
+            name={field.name}
+            value={typeof field.value === "string" ? field.value : String(field.value ?? "")}
+            onChange={field.onChange}
+            onBlur={field.onBlur}
+            options={menuOptions}
+            placeholder={placeholder}
+            required={required}
+            aria-invalid={Boolean(errorText) || undefined}
+          />
+        )}
+      />
     </FormField>
   );
 }
