@@ -50,8 +50,8 @@ const tenderSchema = z
     siteName: z.string().trim().min(1, "Site name is required"),
     district: z.string().trim().min(1, "District is required"),
     taluka: z.string().optional(),
-    supervisorId: z.string().min(1, "Choose one supervisor"),
-    assignedEmployee: z.string().trim().min(1, "Assigned employee is required"),
+    supervisorId: z.string(),
+    assignedEmployee: z.string().trim(),
     notes: z.string().optional(),
   })
   .refine((v) => !v.applicationDate || !v.submissionDeadline || v.submissionDeadline >= v.applicationDate, {
@@ -322,7 +322,6 @@ export function TenderFormView({ tender }: { tender?: Tender }) {
               <RhfSelect
                 name="supervisorId"
                 label="Assigned Supervisor"
-                required
                 options={supervisors.map((item) => ({
                   value: item.id,
                   label: `${item.name} — ${item.supervisorId}`,
@@ -331,7 +330,6 @@ export function TenderFormView({ tender }: { tender?: Tender }) {
               <RhfInput
                 name="assignedEmployee"
                 label="Assigned Employee"
-                required
                 placeholder="Employee responsible for this tender"
               />
             </div>

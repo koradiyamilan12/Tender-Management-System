@@ -114,7 +114,7 @@ export const tenderInputSchema = z
     supervisorId: z.string().trim().optional().nullable(),
     supervisorName: z.string().trim().max(160).optional().default(""),
     siteContact: z.string().trim().max(40).optional().default(""),
-    assignedEmployee: z.string().trim().min(1, "Assigned employee is required").max(160),
+    assignedEmployee: z.string().trim().max(160).optional().default(""),
     notes: z.string().max(4000).optional().default(""),
     internalRemarks: z.string().max(4000).optional().default(""),
     submit: z.boolean().optional(),
