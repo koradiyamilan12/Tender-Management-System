@@ -8,6 +8,7 @@ import {
   setSidebarCollapsedPref,
   setThemePref,
 } from "@/lib/storage/local-storage";
+import { CURRENT_SCHEMA_VERSION } from "@/lib/app-info";
 import type {
   AnyEntity,
   AppSettings,
@@ -103,7 +104,7 @@ type StoreState = {
 };
 
 const defaultSettings: AppSettings = {
-  schemaVersion: 4,
+  schemaVersion: CURRENT_SCHEMA_VERSION,
   sidebarCollapsed: false,
   theme: "light",
   initialized: true,
@@ -270,8 +271,13 @@ export const useAppStore = create<StoreState>((set, get) => ({
   addRecord: async (key, record) => {
     const endpoint = API_ENDPOINT_FOR_MODULE[key];
     const res = await apiPost<{ item: AnyEntity }>(endpoint, record);
+    const related: ModuleKey[] =
+      key === "payments" || key === "agreements" || key === "workOrders" || key === "completions"
+        ? [key, "tenders"]
+        : [key];
     set((state) => ({
-      moduleVersions: bumpVersionsMap(state.moduleVersions, [key]),
+      dataVersion: state.dataVersion + 1,
+      moduleVersions: bumpVersionsMap(state.moduleVersions, related),
       auditVersion: state.auditVersion + 1,
     }));
     return res.item;
@@ -280,8 +286,13 @@ export const useAppStore = create<StoreState>((set, get) => ({
   updateRecord: async (key, id, changes) => {
     const endpoint = `${API_ENDPOINT_FOR_MODULE[key]}/${id}`;
     const res = await apiPatch<{ item: AnyEntity }>(endpoint, changes);
+    const related: ModuleKey[] =
+      key === "payments" || key === "agreements" || key === "workOrders" || key === "completions"
+        ? [key, "tenders"]
+        : [key];
     set((state) => ({
-      moduleVersions: bumpVersionsMap(state.moduleVersions, [key]),
+      dataVersion: state.dataVersion + 1,
+      moduleVersions: bumpVersionsMap(state.moduleVersions, related),
       auditVersion: state.auditVersion + 1,
     }));
     return res.item;
@@ -290,8 +301,13 @@ export const useAppStore = create<StoreState>((set, get) => ({
   deleteRecord: async (key, id) => {
     const endpoint = `${API_ENDPOINT_FOR_MODULE[key]}/${id}`;
     await apiDelete(endpoint);
+    const related: ModuleKey[] =
+      key === "payments" || key === "agreements" || key === "workOrders" || key === "completions"
+        ? [key, "tenders"]
+        : [key];
     set((state) => ({
-      moduleVersions: bumpVersionsMap(state.moduleVersions, [key]),
+      dataVersion: state.dataVersion + 1,
+      moduleVersions: bumpVersionsMap(state.moduleVersions, related),
       auditVersion: state.auditVersion + 1,
     }));
   },
@@ -300,6 +316,7 @@ export const useAppStore = create<StoreState>((set, get) => ({
     if (key === "tenders") {
       const res = await apiPost<{ deletedCount: number }>("/api/tenders/bulk-delete", { ids });
       set((state) => ({
+        dataVersion: state.dataVersion + 1,
         moduleVersions: bumpVersionsMap(state.moduleVersions, [key]),
         auditVersion: state.auditVersion + 1,
       }));
@@ -311,6 +328,7 @@ export const useAppStore = create<StoreState>((set, get) => ({
       deleted += 1;
     }
     set((state) => ({
+      dataVersion: state.dataVersion + 1,
       moduleVersions: bumpVersionsMap(state.moduleVersions, [key]),
       auditVersion: state.auditVersion + 1,
     }));

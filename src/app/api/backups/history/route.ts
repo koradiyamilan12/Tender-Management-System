@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { backupHistory } from "@/db/schema";
+import { APP_VERSION, CURRENT_SCHEMA_VERSION } from "@/lib/app-info";
 import { requirePermission } from "@/server/auth/guards";
 import { createRequestId, jsonError, jsonOk, parseJsonBody } from "@/server/http";
 
@@ -14,7 +15,7 @@ const historySchema = z.object({
   sha256: z.string().max(128).default(""),
   recordCount: z.number().int().min(0).default(0),
   attachmentCount: z.number().int().min(0).default(0),
-  schemaVersion: z.number().int().default(4),
+  schemaVersion: z.number().int().default(CURRENT_SCHEMA_VERSION),
   notes: z.string().max(500).optional(),
   status: z.enum(["completed", "failed", "in_progress"]).default("completed"),
 });
@@ -41,7 +42,7 @@ export async function POST(request: Request) {
         recordCount: body.recordCount,
         attachmentCount: body.attachmentCount,
         schemaVersion: body.schemaVersion,
-        appVersion: "3.0.0",
+        appVersion: APP_VERSION,
         status: body.status,
         notes: body.notes ?? null,
         createdBy: session.user.id,

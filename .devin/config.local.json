@@ -19,7 +19,9 @@
       "Exec(rm)",
       "Exec(true)",
       "Exec(sed)",
-      "Exec(cat)"
+      "Exec(cat)",
+      "Exec(npm ls)",
+      "Exec(tail)"
     ]
   }
 }

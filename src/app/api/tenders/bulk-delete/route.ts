@@ -2,6 +2,8 @@ import { z } from "zod";
 import { getRawD1 } from "@/db/client";
 import { requirePermission } from "@/server/auth/guards";
 import { createRequestId, jsonError, jsonOk, parseJsonBody } from "@/server/http";
+import { prepareConditionalAuditInsert } from "@/server/repositories/audit-sql";
+import { getD1Changes } from "@/server/repositories/pagination";
 import { buildAuditEntry } from "@/server/services/audit";
 
 export const dynamic = "force-dynamic";
@@ -15,10 +17,12 @@ export async function POST(request: Request) {
   try {
     const session = await requirePermission(request, "tenders:delete");
     const { ids } = bulkDeleteSchema.parse(await parseJsonBody(request));
+    const uniqueIds = [...new Set(ids)];
     const d1 = await getRawD1();
     const now = new Date().toISOString();
 
-    const stmts = ids.flatMap((id) => {
+    // Guard each audit insert with WHERE changes() = 1 so non-matching/other-org/already-deleted IDs write NO audit row.
+    const stmts = uniqueIds.flatMap((id) => {
       const audit = buildAuditEntry({
         actor: session.user,
         action: "Record deleted",
@@ -30,39 +34,19 @@ export async function POST(request: Request) {
       return [
         d1
           .prepare(
-            `UPDATE tenders SET deleted_at = ?, updated_at = ?, updated_by = ?, revision = revision + 1
+            `UPDATE tenders
+             SET deleted_at = ?, updated_at = ?, updated_by = ?, revision = revision + 1
              WHERE id = ? AND org_id = ? AND deleted_at IS NULL`,
           )
           .bind(now, now, session.user.id, id, session.user.orgId),
-        d1
-          .prepare(
-            `INSERT INTO audit_logs (id, org_id, log_id, action, module, record_id, description, actor_user_id, user, request_id, previous_value, new_value, changed_fields_json, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          )
-          .bind(
-            audit.id,
-            audit.orgId,
-            audit.logId,
-            audit.action,
-            audit.module,
-            audit.recordId,
-            audit.description,
-            audit.actorUserId,
-            audit.user,
-            audit.requestId,
-            audit.previousValue,
-            audit.newValue,
-            audit.changedFieldsJson,
-            audit.createdAt,
-            audit.updatedAt,
-          ),
+        prepareConditionalAuditInsert(d1, audit),
       ];
     });
 
     const results = await d1.batch(stmts);
     let deletedCount = 0;
     for (let i = 0; i < results.length; i += 2) {
-      deletedCount += (results[i]?.meta as { changes?: number } | undefined)?.changes ?? 0;
+      deletedCount += getD1Changes(results[i]);
     }
 
     return jsonOk({ deletedCount }, { requestId });

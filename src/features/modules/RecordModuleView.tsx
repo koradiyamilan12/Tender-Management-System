@@ -60,6 +60,7 @@ const base = (id: string, existing?: AnyEntity) => {
     id: existing?.id ?? id,
     createdAt: existing?.createdAt ?? stamp,
     updatedAt: stamp,
+    ...(existing?.revision ? { expectedRevision: existing.revision } : {}),
   };
 };
 const asText = (value: string | number | undefined) => String(value ?? "");
@@ -105,7 +106,25 @@ const configurations: Record<RecordModuleType, Configuration> = {
       { name: "receiptNumber", label: "Receipt Number", required: true },
       { name: "paymentDate", label: "Payment Date", type: "date", required: true },
       { name: "bankName", label: "Bank Name", required: true },
-      { name: "paymentStatus", label: "Payment Status", type: "select", required: true, options: select(["Not Paid", "Paid", "Pending Verification", "Rejected", "Refunded"]) },
+      {
+        name: "paymentStatus",
+        label: "Payment Status",
+        type: "select",
+        required: true,
+        options: (_ctx, _vals, existing) => {
+          const baseOpts = [
+            "Not Paid",
+            "Paid",
+            "Pending Verification",
+            "Rejected",
+            "Refunded",
+          ];
+          if ((existing as Payment | undefined)?.paymentStatus === "Verified") {
+            return [{ value: "Verified", label: "Verified (locked)" }];
+          }
+          return baseOpts.map((value) => ({ value, label: value }));
+        },
+      },
       { name: "remarks", label: "Remarks", type: "textarea" },
     ],
     build: (v, ctx, id, existing) => {
@@ -185,6 +204,7 @@ const configurations: Record<RecordModuleType, Configuration> = {
         department: tender?.department ?? "",
         approvalStatus: asText(v.approvalStatus) as RecordStatus,
         remarks: asText(v.remarks),
+        documentId: (existing as Agreement | undefined)?.documentId,
       } as Agreement;
     },
   },
@@ -217,7 +237,22 @@ const configurations: Record<RecordModuleType, Configuration> = {
       remarks: "",
     }),
     fields: [
-      { name: "workOrderId", label: "Work Order ID", required: true },
+      {
+        name: "workOrderId",
+        label: "Work Order",
+        type: "select",
+        required: true,
+        options: (ctx, values) => {
+          const selectedTenderId = asText(values.tenderId);
+          const list = selectedTenderId
+            ? ctx.workOrders.filter((w) => w.tenderId === selectedTenderId)
+            : ctx.workOrders;
+          return list.map((w) => ({
+            value: w.id,
+            label: `${w.workOrderId} — ${w.workOrderNumber}`,
+          }));
+        },
+      },
       { name: "workOrderNumber", label: "Work Order Number", required: true },
       { name: "tenderId", label: "Tender", type: "select", required: true, options: tenderOptions },
       { name: "contractorName", label: "Contractor Name", required: true },
@@ -249,6 +284,7 @@ const configurations: Record<RecordModuleType, Configuration> = {
         supervisorName: asText(v.supervisorName),
         status: asText(v.status) as RecordStatus,
         remarks: asText(v.remarks),
+        documentId: (existing as WorkOrder | undefined)?.documentId,
       } as WorkOrder;
     },
   },
@@ -283,7 +319,22 @@ const configurations: Record<RecordModuleType, Configuration> = {
     fields: [
       { name: "completionId", label: "Completion ID", required: true },
       { name: "tenderId", label: "Tender", type: "select", required: true, options: tenderOptions },
-      { name: "workOrderId", label: "Work Order ID", required: true },
+      {
+        name: "workOrderId",
+        label: "Work Order",
+        type: "select",
+        required: true,
+        options: (ctx, values) => {
+          const selectedTenderId = asText(values.tenderId);
+          const list = selectedTenderId
+            ? ctx.workOrders.filter((w) => w.tenderId === selectedTenderId)
+            : ctx.workOrders;
+          return list.map((w) => ({
+            value: w.id,
+            label: `${w.workOrderId} — ${w.workOrderNumber}`,
+          }));
+        },
+      },
       { name: "workStartDate", label: "Work Start Date", type: "date", required: true },
       { name: "actualCompletionDate", label: "Actual Completion Date", type: "date", required: true },
       { name: "approvedAmount", label: "Approved Completion Amount (₹)", type: "number", required: true },
@@ -450,9 +501,13 @@ export function RecordModuleView({ type }: { type: RecordModuleType }) {
     (user?.role === "Supervisor" && (type === "workOrders" || type === "completions"));
   const canVerify = isAdmin && type === "payments";
   const config = configurations[type];
+  const needsTenders = type !== "sites" && type !== "supervisors";
   const { data: records, loading, error, reload } = useModuleRecords<AnyEntity>(type);
-  const { data: tenders } = useModuleRecords<Tender>("tenders");
-  const { data: sites } = useModuleRecords<Site>("sites");
+  const { data: tenders } = useModuleRecords<Tender>("tenders", { enabled: needsTenders });
+  const { data: sites } = useModuleRecords<Site>("sites", { enabled: type === "supervisors" });
+  const { data: workOrders } = useModuleRecords<WorkOrder>("workOrders", {
+    enabled: type === "completions",
+  });
   const addRecord = useAppStore((s) => s.addRecord);
   const updateRecord = useAppStore((s) => s.updateRecord);
   const deleteRecord = useAppStore((s) => s.deleteRecord);
@@ -487,7 +542,10 @@ export function RecordModuleView({ type }: { type: RecordModuleType }) {
     );
   }, [records, debouncedQuery, config.columns]);
 
-  const ctx = useMemo<ContextData>(() => ({ tenders, sites }), [tenders, sites]);
+  const ctx = useMemo<ContextData>(
+    () => ({ tenders, sites, workOrders }),
+    [tenders, sites, workOrders],
+  );
 
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);

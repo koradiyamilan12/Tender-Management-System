@@ -48,17 +48,25 @@ function isAbortError(err: unknown): boolean {
   return err instanceof Error && err.name === "AbortError";
 }
 
-export function useModuleRecords<T extends AnyEntity>(key: ModuleKey): AsyncState<T[]> {
+export function useModuleRecords<T extends AnyEntity>(
+  key: ModuleKey,
+  options?: { enabled?: boolean },
+): AsyncState<T[]> {
+  const enabled = options?.enabled ?? true;
   const ready = useAppStore((s) => s.hydrated && s.user !== null);
   const version = useAppStore((s) => s.moduleVersions[key]);
   const [data, setData] = useState<T[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(enabled);
   const [error, setError] = useState<string | null>(null);
   const [manualTick, setManualTick] = useState(0);
 
   const reload = useCallback(() => setManualTick((t) => t + 1), []);
 
   useEffect(() => {
+    if (!enabled) {
+      setLoading(false);
+      return;
+    }
     if (!ready) return;
     const controller = new AbortController();
     setLoading(true);
@@ -80,7 +88,7 @@ export function useModuleRecords<T extends AnyEntity>(key: ModuleKey): AsyncStat
     return () => {
       controller.abort();
     };
-  }, [key, version, manualTick, ready]);
+  }, [key, version, manualTick, ready, enabled]);
 
   return { data, loading, error, reload };
 }

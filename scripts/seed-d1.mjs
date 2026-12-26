@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Seed TenderFlow D1 databases.
+ * Seed TenderFlow D1 databases (Schema v5).
  *
  * Local:
  *   node scripts/seed-d1.mjs --local
@@ -9,11 +9,6 @@
  *   Set BOOTSTRAP_ADMIN_EMAIL and BOOTSTRAP_ADMIN_PASSWORD,
  *   then run:
  *   node scripts/seed-d1.mjs --remote
- *
- * Security:
- *   - Production requires explicit admin credentials.
- *   - Demo data is prohibited in production.
- *   - Passwords use PBKDF2-SHA256 with 100,000 iterations.
  */
 
 import { execFileSync } from "node:child_process";
@@ -183,21 +178,21 @@ async function main() {
     }
 
     const supervisors = [
-      ["supervisor-1", "SUP-001", "Amit Patel", "9810000001", "amit.patel@tenderdemo.local", "Site Supervisor", "site-1", "Kheda Rural Road Corridor"],
-      ["supervisor-2", "SUP-002", "Neha Shah", "9810000002", "neha.shah@tenderdemo.local", "Assistant Site Engineer", "site-2", "Civil Hospital Campus"],
-      ["supervisor-3", "SUP-003", "Rakesh Kumar", "9810000003", "rakesh.kumar@tenderdemo.local", "Site Supervisor", "site-3", "Vastrapur Water Works"],
+      ["supervisor-1", "SUP-001", "Amit Patel", "9810000001", "amit.patel@tenderdemo.local", "Site Supervisor", "site-1"],
+      ["supervisor-2", "SUP-002", "Neha Shah", "9810000002", "neha.shah@tenderdemo.local", "Assistant Site Engineer", "site-2"],
+      ["supervisor-3", "SUP-003", "Rakesh Kumar", "9810000003", "rakesh.kumar@tenderdemo.local", "Site Supervisor", "site-3"],
     ];
 
-    for (const [id, supId, name, mobile, email, desig, siteId, siteName] of supervisors) {
+    for (const [id, supId, name, mobile, email, desig, siteId] of supervisors) {
       lines.push(
         `INSERT OR IGNORE INTO supervisors
           (id, org_id, supervisor_id, name, mobile, email,
-           designation, assigned_site_id, assigned_site_name,
+           designation, assigned_site_id,
            joining_date, status, remarks, revision, created_at, updated_at)
           VALUES (
             ${esc(id)}, ${esc(orgId)}, ${esc(supId)}, ${esc(name)},
             ${esc(mobile)}, ${esc(email)}, ${esc(desig)},
-            ${esc(siteId)}, ${esc(siteName)}, '2024-04-01',
+            ${esc(siteId)}, '2024-04-01',
             'Approved', '', 1, ${esc(now)}, ${esc(now)}
           );`,
       );
@@ -242,7 +237,7 @@ async function main() {
 
     lines.push(
       `INSERT OR IGNORE INTO payments
-        (id, org_id, payment_id, tender_id, tender_name,
+        (id, org_id, payment_id, tender_id,
          fee_amount_paise, emd_amount_paise, payment_type,
          payment_mode, transaction_number, receipt_number,
          payment_date, bank_name, payment_status, verification_status,
@@ -250,7 +245,7 @@ async function main() {
          revision, created_at, updated_at)
         VALUES (
           'pay-1', ${esc(orgId)}, 'PAY-2026-001', 'tender-1',
-          'Village Road Strengthening Package', 1500000, 37000000,
+          1500000, 37000000,
           'Combined', 'NEFT', 'UTR-GTD-001', 'RCP-001',
           ${esc(isoDays(-15))}, 'State Bank of India', 'Verified',
           'Approved', 'System Administrator', 'user-admin', ${esc(now)},
@@ -258,14 +253,14 @@ async function main() {
         );`,
 
       `INSERT OR IGNORE INTO payments
-        (id, org_id, payment_id, tender_id, tender_name,
+        (id, org_id, payment_id, tender_id,
          fee_amount_paise, emd_amount_paise, payment_type,
          payment_mode, transaction_number, receipt_number,
          payment_date, bank_name, payment_status, verification_status,
          remarks, revision, created_at, updated_at)
         VALUES (
           'pay-2', ${esc(orgId)}, 'PAY-2026-002', 'tender-3',
-          'Urban Water Supply Augmentation', 2000000, 48400000,
+          2000000, 48400000,
           'Combined', 'RTGS', 'UTR-GTD-003', 'RCP-003',
           ${esc(isoDays(-2))}, 'Bank of Baroda', 'Pending Verification',
           'Pending', 'Awaiting finance officer review', 1,
@@ -274,13 +269,13 @@ async function main() {
 
       `INSERT OR IGNORE INTO bank_guarantees
         (id, org_id, guarantee_id, guarantee_number, tender_id,
-         tender_name, guarantee_type, beneficiary, applicant,
+         guarantee_type, beneficiary, applicant,
          issuing_bank, bank_branch, guarantee_amount_paise, currency,
          issue_date, expiry_date, claim_expiry_date, status,
          confirmation_status, remarks, revision, created_at, updated_at)
         VALUES (
           'bg-1', ${esc(orgId)}, 'BG-2026-001', 'SBI/BG/2026/0041',
-          'tender-1', 'Village Road Strengthening Package',
+          'tender-1',
           'Performance', 'Public Works Division', 'InfraBuild Pvt Ltd',
           'State Bank of India', 'Gandhinagar Main', 92500000, 'INR',
           ${esc(isoDays(-10))}, ${esc(isoDays(180))},
@@ -289,29 +284,27 @@ async function main() {
         );`,
 
       `INSERT OR IGNORE INTO sd_agreements
-        (id, org_id, agreement_id, tender_id, tender_name,
+        (id, org_id, agreement_id, tender_id,
          agreement_number, agreement_date, security_deposit_paise,
-         start_date, end_date, contractor_name, department,
+         start_date, end_date, contractor_name,
          approval_status, remarks, revision, created_at, updated_at)
         VALUES (
           'agr-1', ${esc(orgId)}, 'SDA-2026-001', 'tender-1',
-          'Village Road Strengthening Package', 'AGR/PWD/2026/01',
+          'AGR/PWD/2026/01',
           ${esc(isoDays(-12))}, 92500000, ${esc(isoDays(-10))},
           ${esc(isoDays(180))}, 'InfraBuild Pvt Ltd',
-          'Public Works Division', 'Approved', 'Signed and archived',
+          'Approved', 'Signed and archived',
           1, ${esc(now)}, ${esc(now)}
         );`,
 
       `INSERT OR IGNORE INTO work_orders
         (id, org_id, work_order_id, work_order_number, tender_id,
-         tender_name, department, site_name, contractor_name,
-         order_date, start_date, expected_completion_date,
+         contractor_name, order_date, start_date, expected_completion_date,
          amount_paise, description, supervisor_name, status,
          remarks, revision, created_at, updated_at)
         VALUES (
           'wo-1', ${esc(orgId)}, 'WO-2026-001', 'WO/PWD/2026/001',
-          'tender-1', 'Village Road Strengthening Package',
-          'Public Works Division', 'Kheda Rural Road Corridor',
+          'tender-1',
           'InfraBuild Pvt Ltd', ${esc(isoDays(-8))}, ${esc(isoDays(-5))},
           ${esc(isoDays(90))}, 1850000000,
           'Resurfacing and shoulder strengthening along Kheda corridor',
@@ -321,14 +314,12 @@ async function main() {
 
       `INSERT OR IGNORE INTO daily_updates
         (id, org_id, report_id, report_date, supervisor_id,
-         supervisor_name, site_id, site_name, work_order_id,
-         work_order_number, work_completed, progress_percent,
+         site_id, work_order_id, work_completed, progress_percent,
          workers_present, materials_used, issues, next_day_plan,
          safety_incidents, status, revision, created_at, updated_at)
         VALUES (
           'dup-1', ${esc(orgId)}, 'SUP-DAY-001', ${esc(isoDays(0))},
-          'supervisor-1', 'Amit Patel', 'site-1',
-          'Kheda Rural Road Corridor', 'wo-1', 'WO/PWD/2026/001',
+          'supervisor-1', 'site-1', 'wo-1',
           'Completed sub-base compaction for chainage 0+000 to 0+850.',
           32, 28, 'Aggregate GSB 140 MT, water tanker 4 trips',
           'None', 'Proceed with WMM layer laying.', 0, 'On Track',
@@ -337,23 +328,21 @@ async function main() {
 
       `INSERT OR IGNORE INTO approvals
         (id, org_id, tender_id, stage, previous_status, new_status,
-         changed_by_user_id, changed_by, remarks, revision,
-         created_at, updated_at)
+         changed_by_user_id, changed_by, remarks, created_at)
         VALUES (
           'apr-1', ${esc(orgId)}, 'tender-2', 'Tender Approval',
           'Pending', 'Under Review', 'user-admin', 'System Administrator',
-          'Technical committee review in progress.', 1,
-          ${esc(now)}, ${esc(now)}
+          'Technical committee review in progress.', ${esc(now)}
         );`,
 
       `INSERT OR IGNORE INTO audit_logs
         (id, org_id, log_id, action, module, record_id, description,
-         actor_user_id, user, created_at, updated_at)
+         actor_user_id, user, created_at)
         VALUES (
           'aud-1', ${esc(orgId)}, 'AUD-SEED-001', 'System initialized',
           'System', 'org-default',
           'TenderFlow D1 database seeded with sample Gujarat tender records.',
-          'user-admin', 'System Administrator', ${esc(now)}, ${esc(now)}
+          'user-admin', 'System Administrator', ${esc(now)}
         );`,
 
       `INSERT OR IGNORE INTO notifications
@@ -393,8 +382,6 @@ async function main() {
     });
 
     const targetFlag = isRemote ? "--remote" : "--local";
-
-    // Remote must use the production D1 binding.
     const wranglerArgs = [
       "wrangler",
       "d1",

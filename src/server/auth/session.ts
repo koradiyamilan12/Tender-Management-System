@@ -47,27 +47,27 @@ export async function createSession(params: {
   const expiresAt = new Date(now.getTime() + ttl).toISOString();
   const sessionId = crypto.randomUUID();
 
-  // Best-effort cleanup of expired sessions
-  await db.delete(sessions).where(lt(sessions.expiresAt, now.toISOString())).catch(() => {});
-
-  await db.insert(sessions).values({
-    id: sessionId,
-    userId: params.userId,
-    orgId: params.orgId,
-    tokenHash,
-    csrfToken,
-    expiresAt,
-    remember: params.remember,
-    userAgent: params.userAgent?.slice(0, 250) ?? null,
-    ipHash,
-    createdAt: now.toISOString(),
-    lastSeenAt: now.toISOString(),
-  });
-
-  await db
-    .update(users)
-    .set({ lastLoginAt: now.toISOString() })
-    .where(eq(users.id, params.userId));
+  // Combine expired session cleanup, new session insert, and last_login_at update into 1 D1 batch round-trip.
+  await db.batch([
+    db.delete(sessions).where(lt(sessions.expiresAt, now.toISOString())),
+    db.insert(sessions).values({
+      id: sessionId,
+      userId: params.userId,
+      orgId: params.orgId,
+      tokenHash,
+      csrfToken,
+      expiresAt,
+      remember: params.remember,
+      userAgent: params.userAgent?.slice(0, 250) ?? null,
+      ipHash,
+      createdAt: now.toISOString(),
+      lastSeenAt: now.toISOString(),
+    }),
+    db
+      .update(users)
+      .set({ lastLoginAt: now.toISOString() })
+      .where(and(eq(users.id, params.userId), eq(users.orgId, params.orgId))),
+  ]);
 
   return { rawToken, csrfToken, expiresAt, sessionId };
 }

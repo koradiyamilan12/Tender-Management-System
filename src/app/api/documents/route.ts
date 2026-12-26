@@ -60,12 +60,13 @@ export async function GET(request: Request) {
     const offset = (paging.page - 1) * paging.pageSize;
 
     const [rows, countRows, totalBytesRows] = await db.batch([
-      db.select().from(documents).where(whereClause).orderBy(desc(documents.createdAt)).limit(paging.pageSize).offset(offset),
+      db.select().from(documents).where(whereClause).orderBy(desc(documents.createdAt), desc(documents.id)).limit(paging.pageSize).offset(offset),
       db.select({ count: sql<number>`count(*)` }).from(documents).where(whereClause),
       db.select({ totalBytes: sql<number>`coalesce(sum(size_bytes), 0)` }).from(documents).where(and(eq(documents.orgId, session.user.orgId), isNull(documents.deletedAt))),
     ]);
     const total = Number(countRows[0]?.count ?? 0);
     const totalBytesRow = totalBytesRows[0];
+    const pageCount = Math.max(1, Math.ceil(total / paging.pageSize));
 
     return jsonOk(
       {
@@ -74,7 +75,8 @@ export async function GET(request: Request) {
         totalBytes: Number(totalBytesRow?.totalBytes ?? 0),
         page: paging.page,
         pageSize: paging.pageSize,
-        pageCount: Math.max(1, Math.ceil(total / paging.pageSize)),
+        pageCount,
+        hasNextPage: paging.page < pageCount,
       },
       { requestId },
     );

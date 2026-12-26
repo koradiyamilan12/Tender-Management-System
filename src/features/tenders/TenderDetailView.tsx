@@ -86,6 +86,7 @@ export function TenderDetailView({ id }: { id: string }) {
   const [action, setAction] = useState<
     "Approved" | "Rejected" | "Under Review" | null
   >(null);
+  const [submittingWorkflow, setSubmittingWorkflow] = useState(false);
 
   const { data: detail, loading: loadingTender, error: tenderError, reload } =
     useTenderDetail(id, tab === "Activity History");
@@ -187,10 +188,12 @@ export function TenderDetailView({ id }: { id: string }) {
     remarks: string,
     supportingDocument?: string,
   ) => {
+    if (submittingWorkflow) return;
     if (outcome === "Approved" && !canApprove.allowed) {
       toast.error(canApprove.reason);
       return;
     }
+    setSubmittingWorkflow(true);
     void apiPost(`/api/tenders/${tender.id}/workflow`, {
       outcome,
       remarks,
@@ -210,6 +213,9 @@ export function TenderDetailView({ id }: { id: string }) {
       })
       .catch((err) => {
         toast.error(err instanceof Error ? err.message : "Workflow update failed.");
+      })
+      .finally(() => {
+        setSubmittingWorkflow(false);
       });
   };
 

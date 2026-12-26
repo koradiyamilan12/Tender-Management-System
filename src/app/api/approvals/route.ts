@@ -1,9 +1,10 @@
-import { and, desc, eq, getTableColumns, inArray, like, or, sql } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, like, or, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { approvals, tenders } from "@/db/schema";
 import { requirePermission } from "@/server/auth/guards";
 import { createRequestId, jsonError, jsonOk } from "@/server/http";
 import { mapApproval } from "@/server/repositories/mappers";
+import { buildPageMeta } from "@/server/repositories/pagination";
 import { paginationQuerySchema } from "@/server/validation/schemas";
 
 export const dynamic = "force-dynamic";
@@ -18,10 +19,12 @@ export async function GET(request: Request) {
       pageSize: url.searchParams.get("pageSize") ?? 25,
       search: url.searchParams.get("search") ?? "",
     });
+    const orgId = session.user.orgId;
     const db = await getDb();
-    const conditions = [eq(approvals.orgId, session.user.orgId)];
+    const conditions = [eq(approvals.orgId, orgId)];
 
-    if (paging.search.trim()) {
+    const hasSearch = Boolean(paging.search.trim());
+    if (hasSearch) {
       const p = `%${paging.search.trim()}%`;
       conditions.push(
         or(
@@ -29,68 +32,55 @@ export async function GET(request: Request) {
           like(approvals.changedBy, p),
           like(approvals.remarks, p),
           like(tenders.tenderId, p),
+          like(tenders.name, p),
         )!,
       );
     }
 
+    const whereClause = and(...conditions);
     const offset = (paging.page - 1) * paging.pageSize;
-    const hasSearch = Boolean(paging.search.trim());
-    const countQuery = hasSearch
-      ? db
-          .select({ count: sql<number>`count(*)` })
-          .from(approvals)
-          .leftJoin(tenders, eq(approvals.tenderId, tenders.id))
-          .where(and(...conditions))
-      : db
-          .select({ count: sql<number>`count(*)` })
-          .from(approvals)
-          .where(and(...conditions));
 
+    // Single JOIN query eliminates the separate tenders IN(...) follow-up round-trip.
     const [rows, countRows] = await db.batch([
       db
-        .select({ ...getTableColumns(approvals) })
+        .select({
+          ...getTableColumns(approvals),
+          tenderCode: tenders.tenderId,
+          tenderName: tenders.name,
+          tenderDbId: tenders.id,
+        })
         .from(approvals)
-        .leftJoin(tenders, eq(approvals.tenderId, tenders.id))
-        .where(and(...conditions))
-        .orderBy(desc(approvals.createdAt))
+        .innerJoin(
+          tenders,
+          and(eq(tenders.orgId, approvals.orgId), eq(tenders.id, approvals.tenderId)),
+        )
+        .where(whereClause)
+        .orderBy(desc(approvals.createdAt), desc(approvals.id))
         .limit(paging.pageSize)
         .offset(offset),
-      countQuery,
+      hasSearch
+        ? db
+            .select({ count: sql<number>`count(*)` })
+            .from(approvals)
+            .innerJoin(
+              tenders,
+              and(eq(tenders.orgId, approvals.orgId), eq(tenders.id, approvals.tenderId)),
+            )
+            .where(whereClause)
+        : db.select({ count: sql<number>`count(*)` }).from(approvals).where(whereClause),
     ]);
-    const countRow = countRows[0];
 
-    const tenderIds = [...new Set(rows.map((r) => r.tenderId))];
-    const tenderRows = tenderIds.length
-      ? await db
-          .select({ id: tenders.id, code: tenders.tenderId, name: tenders.name })
-          .from(tenders)
-          .where(
-            and(
-              eq(tenders.orgId, session.user.orgId),
-              inArray(tenders.id, tenderIds),
-            ),
-          )
-      : [];
-    const tenderById = new Map(tenderRows.map((t) => [t.id, t]));
-
-    const total = Number(countRow?.count ?? 0);
-    const pageCount = Math.max(1, Math.ceil(total / paging.pageSize));
+    const meta = buildPageMeta(countRows[0]?.count, paging.page, paging.pageSize);
 
     return jsonOk(
       {
-        items: rows.map((r) => {
-          const tender = tenderById.get(r.tenderId);
-          return {
-            ...mapApproval(r),
-            tenderCode: tender?.code ?? null,
-            tenderName: tender?.name ?? null,
-            tenderDbId: tender?.id ?? null,
-          };
-        }),
-        total,
-        page: Math.min(paging.page, pageCount),
-        pageSize: paging.pageSize,
-        pageCount,
+        items: rows.map((r) => ({
+          ...mapApproval(r),
+          tenderCode: r.tenderCode,
+          tenderName: r.tenderName,
+          tenderDbId: r.tenderDbId,
+        })),
+        ...meta,
       },
       { requestId },
     );

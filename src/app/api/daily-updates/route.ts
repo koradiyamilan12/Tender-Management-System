@@ -1,11 +1,13 @@
 import { and, desc, eq, isNull, like, or, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { dailyUpdates, sites, supervisors, workOrders } from "@/db/schema";
+import { auditLogs, dailyUpdates, sites, supervisors, workOrders } from "@/db/schema";
 import { requirePermission } from "@/server/auth/guards";
 import { isSupervisorScoped } from "@/server/auth/permissions";
 import { ApiError, createRequestId, jsonError, jsonOk, parseJsonBody } from "@/server/http";
+import { selectDailyUpdatesWithRefs } from "@/server/repositories/joined-queries";
 import { mapDailyUpdate } from "@/server/repositories/mappers";
-import { appendAuditLog } from "@/server/services/audit";
+import { buildPageMeta } from "@/server/repositories/pagination";
+import { buildAuditEntry } from "@/server/services/audit";
 import { dailyUpdateInputSchema, paginationQuerySchema } from "@/server/validation/schemas";
 
 export const dynamic = "force-dynamic";
@@ -23,9 +25,10 @@ export async function GET(request: Request) {
     const reportDate = url.searchParams.get("date")?.trim() || "";
     const siteId = url.searchParams.get("siteId")?.trim() || "";
     const supervisorId = url.searchParams.get("supervisorId")?.trim() || "";
-
+    const orgId = session.user.orgId;
     const db = await getDb();
-    const conditions = [eq(dailyUpdates.orgId, session.user.orgId), isNull(dailyUpdates.deletedAt)];
+
+    const conditions = [eq(dailyUpdates.orgId, orgId), isNull(dailyUpdates.deletedAt)];
     if (isSupervisorScoped(session.user.role, session.user.supervisorId)) {
       conditions.push(eq(dailyUpdates.supervisorId, session.user.supervisorId!));
     } else if (supervisorId) {
@@ -33,19 +36,65 @@ export async function GET(request: Request) {
     }
     if (reportDate) conditions.push(eq(dailyUpdates.reportDate, reportDate));
     if (siteId) conditions.push(eq(dailyUpdates.siteId, siteId));
-    if (paging.search.trim()) {
+
+    const hasSearch = Boolean(paging.search.trim());
+    if (hasSearch) {
       const p = `%${paging.search.trim()}%`;
-      conditions.push(or(like(dailyUpdates.reportId, p), like(dailyUpdates.siteName, p), like(dailyUpdates.supervisorName, p), like(dailyUpdates.workCompleted, p), like(dailyUpdates.issues, p))!);
+      conditions.push(
+        or(
+          like(dailyUpdates.reportId, p),
+          like(sites.name, p),
+          like(supervisors.name, p),
+          like(dailyUpdates.workCompleted, p),
+          like(dailyUpdates.issues, p),
+        )!,
+      );
     }
 
     const whereClause = and(...conditions);
     const offset = (paging.page - 1) * paging.pageSize;
-    const [rows, countRow] = await Promise.all([
-      db.select().from(dailyUpdates).where(whereClause).orderBy(desc(dailyUpdates.reportDate), desc(dailyUpdates.createdAt)).limit(paging.pageSize).offset(offset).all(),
-      db.select({ count: sql<number>`count(*)` }).from(dailyUpdates).where(whereClause).get(),
+
+    const countQuery = hasSearch
+      ? db
+          .select({ count: sql<number>`count(*)` })
+          .from(dailyUpdates)
+          .innerJoin(
+            supervisors,
+            and(
+              eq(supervisors.orgId, dailyUpdates.orgId),
+              eq(supervisors.id, dailyUpdates.supervisorId),
+            ),
+          )
+          .innerJoin(
+            sites,
+            and(eq(sites.orgId, dailyUpdates.orgId), eq(sites.id, dailyUpdates.siteId)),
+          )
+          .where(whereClause)
+      : db.select({ count: sql<number>`count(*)` }).from(dailyUpdates).where(whereClause);
+
+    const [rows, countRows] = await db.batch([
+      selectDailyUpdatesWithRefs(db)
+        .where(whereClause)
+        .orderBy(desc(dailyUpdates.reportDate), desc(dailyUpdates.createdAt), desc(dailyUpdates.id))
+        .limit(paging.pageSize)
+        .offset(offset),
+      countQuery,
     ]);
-    const total = Number(countRow?.count ?? 0);
-    return jsonOk({ items: rows.map(mapDailyUpdate), total, page: paging.page, pageSize: paging.pageSize, pageCount: Math.max(1, Math.ceil(total / paging.pageSize)) }, { requestId });
+
+    const meta = buildPageMeta(countRows[0]?.count, paging.page, paging.pageSize);
+    return jsonOk(
+      {
+        items: rows.map((r) =>
+          mapDailyUpdate(r.row, {
+            supervisorName: r.supervisorName,
+            siteName: r.siteName,
+            workOrderNumber: r.workOrderNumber,
+          }),
+        ),
+        ...meta,
+      },
+      { requestId },
+    );
   } catch (error) {
     return jsonError(error, requestId, "daily_updates_list_error");
   }
@@ -60,49 +109,113 @@ export async function POST(request: Request) {
       isSupervisorScoped(session.user.role, session.user.supervisorId) &&
       body.supervisorId !== session.user.supervisorId
     ) {
-      throw new ApiError(403, "FORBIDDEN", "Supervisors can only submit updates under their own assignment.");
+      throw new ApiError(
+        403,
+        "FORBIDDEN",
+        "Supervisors can only submit updates under their own assignment.",
+      );
     }
 
+    const orgId = session.user.orgId;
     const db = await getDb();
-    const [sup, site, wo] = await Promise.all([
-      db.select().from(supervisors).where(and(eq(supervisors.id, body.supervisorId), eq(supervisors.orgId, session.user.orgId))).get(),
-      db.select().from(sites).where(and(eq(sites.id, body.siteId), eq(sites.orgId, session.user.orgId))).get(),
-      body.workOrderId ? db.select().from(workOrders).where(and(eq(workOrders.id, body.workOrderId), eq(workOrders.orgId, session.user.orgId))).get() : Promise.resolve(null),
+
+    const [supRows, siteRows, woRows] = await db.batch([
+      db
+        .select({ id: supervisors.id, name: supervisors.name })
+        .from(supervisors)
+        .where(
+          and(
+            eq(supervisors.id, body.supervisorId),
+            eq(supervisors.orgId, orgId),
+            isNull(supervisors.deletedAt),
+          ),
+        )
+        .limit(1),
+      db
+        .select({ id: sites.id, name: sites.name })
+        .from(sites)
+        .where(and(eq(sites.id, body.siteId), eq(sites.orgId, orgId), isNull(sites.deletedAt)))
+        .limit(1),
+      body.workOrderId
+        ? db
+            .select({ id: workOrders.id, workOrderNumber: workOrders.workOrderNumber })
+            .from(workOrders)
+            .where(
+              and(
+                eq(workOrders.id, body.workOrderId),
+                eq(workOrders.orgId, orgId),
+                isNull(workOrders.deletedAt),
+              ),
+            )
+            .limit(1)
+        : db
+            .select({ id: workOrders.id, workOrderNumber: workOrders.workOrderNumber })
+            .from(workOrders)
+            .where(sql`0`),
     ]);
-    if (!sup || !site) throw new ApiError(400, "INVALID_REFERENCE", "Choose a valid supervisor and site.");
+
+    const sup = supRows[0];
+    const site = siteRows[0];
+    const wo = woRows[0] ?? null;
+    if (!sup || !site) {
+      throw new ApiError(400, "INVALID_REFERENCE", "Choose a valid active supervisor and site.");
+    }
+    if (body.workOrderId && !wo) {
+      throw new ApiError(400, "INVALID_WORK_ORDER", "Selected work order does not exist or is inactive.");
+    }
 
     const now = new Date().toISOString();
     const id = crypto.randomUUID();
     const reportId = body.reportId || `SUP-DAY-${Date.now().toString().slice(-6)}`;
-    await db.insert(dailyUpdates).values({
-      id,
-      orgId: session.user.orgId,
-      reportId,
-      reportDate: body.reportDate,
-      supervisorId: sup.id,
-      supervisorName: sup.name,
-      siteId: site.id,
-      siteName: site.name,
-      workOrderId: wo?.id ?? null,
-      workOrderNumber: wo?.workOrderNumber ?? null,
-      workCompleted: body.workCompleted,
-      progressPercent: body.progressPercent,
-      workersPresent: body.workersPresent,
-      materialsUsed: body.materialsUsed,
-      issues: body.issues,
-      nextDayPlan: body.nextDayPlan,
-      safetyIncidents: body.safetyIncidents,
-      status: body.status,
-      revision: 1,
-      deletedAt: null,
-      createdAt: now,
-      updatedAt: now,
-      createdBy: session.user.id,
-      updatedBy: session.user.id,
+    const auditEntry = buildAuditEntry({
+      actor: session.user,
+      action: "Daily update submitted",
+      module: "Supervisor Daily Updates",
+      recordId: id,
+      description: `${reportId} submitted for ${site.name}.`,
+      requestId,
     });
-    await appendAuditLog({ actor: session.user, action: "Daily update submitted", module: "Supervisor Daily Updates", recordId: id, description: `${reportId} submitted for ${site.name}.`, requestId });
-    const created = await db.select().from(dailyUpdates).where(eq(dailyUpdates.id, id)).get();
-    return jsonOk({ item: mapDailyUpdate(created!) }, { status: 201, requestId });
+
+    const [inserted] = await db.batch([
+      db
+        .insert(dailyUpdates)
+        .values({
+          id,
+          orgId,
+          reportId,
+          reportDate: body.reportDate,
+          supervisorId: sup.id,
+          siteId: site.id,
+          workOrderId: wo?.id ?? null,
+          workCompleted: body.workCompleted,
+          progressPercent: body.progressPercent,
+          workersPresent: body.workersPresent,
+          materialsUsed: body.materialsUsed,
+          issues: body.issues,
+          nextDayPlan: body.nextDayPlan,
+          safetyIncidents: body.safetyIncidents,
+          status: body.status,
+          revision: 1,
+          deletedAt: null,
+          createdAt: now,
+          updatedAt: now,
+          createdBy: session.user.id,
+          updatedBy: session.user.id,
+        })
+        .returning(),
+      db.insert(auditLogs).values(auditEntry),
+    ]);
+
+    return jsonOk(
+      {
+        item: mapDailyUpdate(inserted[0], {
+          supervisorName: sup.name,
+          siteName: site.name,
+          workOrderNumber: wo?.workOrderNumber ?? null,
+        }),
+      },
+      { status: 201, requestId },
+    );
   } catch (error) {
     return jsonError(error, requestId, "daily_updates_create_error");
   }

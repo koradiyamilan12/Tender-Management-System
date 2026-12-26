@@ -1,14 +1,19 @@
 import { NextResponse } from "next/server";
+import { getRuntimeVar } from "@/server/cloudflare/env";
 
 export const dynamic = "force-dynamic";
 
 /**
  * Returns Web Push configuration status without exposing any private key.
- * Remote Web Push delivery requires VAPID keys and a server-side sender.
+ * Uses Cloudflare runtime bindings (`getRuntimeVar`) with fallback to process.env.
  */
 export async function GET() {
-  const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim() || "";
-  const privateKey = process.env.VAPID_PRIVATE_KEY?.trim() || "";
+  const [publicKeyRaw, privateKeyRaw] = await Promise.all([
+    getRuntimeVar("NEXT_PUBLIC_VAPID_PUBLIC_KEY"),
+    getRuntimeVar("VAPID_PRIVATE_KEY"),
+  ]);
+  const publicKey = publicKeyRaw?.trim() || "";
+  const privateKey = privateKeyRaw?.trim() || "";
   const configured = Boolean(publicKey && privateKey);
 
   return NextResponse.json(

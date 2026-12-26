@@ -43,7 +43,10 @@ export function mapSite(row: Row<typeof schema.sites>): Site {
   };
 }
 
-export function mapSupervisor(row: Row<typeof schema.supervisors>): Supervisor {
+export function mapSupervisor(
+  row: Row<typeof schema.supervisors>,
+  joined?: { assignedSiteName?: string | null },
+): Supervisor {
   return {
     id: row.id,
     supervisorId: row.supervisorId,
@@ -52,7 +55,7 @@ export function mapSupervisor(row: Row<typeof schema.supervisors>): Supervisor {
     email: row.email,
     designation: row.designation,
     assignedSiteId: row.assignedSiteId ?? undefined,
-    assignedSiteName: row.assignedSiteName ?? undefined,
+    assignedSiteName: joined?.assignedSiteName ?? undefined,
     joiningDate: row.joiningDate,
     status: row.status as RecordStatus,
     remarks: row.remarks,
@@ -120,20 +123,22 @@ export function mapApproval(row: Row<typeof schema.approvals>): Approval {
     remarks: row.remarks,
     supportingDocument: row.supportingDocument ?? undefined,
     rejectionReason: row.rejectionReason ?? undefined,
-    revision: row.revision,
     syncStatus: "synced",
     createdAt: row.createdAt,
-    updatedAt: row.updatedAt,
+    updatedAt: row.createdAt,
   };
 }
 
-export function mapBankGuarantee(row: Row<typeof schema.bankGuarantees>): BankGuarantee {
+export function mapBankGuarantee(
+  row: Row<typeof schema.bankGuarantees>,
+  joined?: { tenderName?: string | null },
+): BankGuarantee {
   return {
     id: row.id,
     guaranteeId: row.guaranteeId,
     guaranteeNumber: row.guaranteeNumber,
     tenderId: row.tenderId,
-    tenderName: row.tenderName,
+    tenderName: joined?.tenderName ?? "",
     guaranteeType: row.guaranteeType as BankGuarantee["guaranteeType"],
     beneficiary: row.beneficiary,
     applicant: row.applicant,
@@ -155,12 +160,15 @@ export function mapBankGuarantee(row: Row<typeof schema.bankGuarantees>): BankGu
   };
 }
 
-export function mapPayment(row: Row<typeof schema.payments>): Payment {
+export function mapPayment(
+  row: Row<typeof schema.payments>,
+  joined?: { tenderName?: string | null },
+): Payment {
   return {
     id: row.id,
     paymentId: row.paymentId,
     tenderId: row.tenderId,
-    tenderName: row.tenderName,
+    tenderName: joined?.tenderName ?? "",
     feeAmount: paiseToRupees(row.feeAmountPaise),
     emdAmount: paiseToRupees(row.emdAmountPaise),
     paymentType: row.paymentType as Payment["paymentType"],
@@ -174,7 +182,6 @@ export function mapPayment(row: Row<typeof schema.payments>): Payment {
     verifiedBy: row.verifiedBy ?? undefined,
     verificationDate: row.verificationDate ?? undefined,
     remarks: row.remarks,
-    receiptAttachment: row.receiptAttachment ?? undefined,
     revision: row.revision,
     syncStatus: "synced",
     createdAt: row.createdAt,
@@ -183,19 +190,22 @@ export function mapPayment(row: Row<typeof schema.payments>): Payment {
   };
 }
 
-export function mapAgreement(row: Row<typeof schema.sdAgreements>): Agreement {
+export function mapAgreement(
+  row: Row<typeof schema.sdAgreements>,
+  joined?: { tenderName?: string | null; department?: string | null },
+): Agreement {
   return {
     id: row.id,
     agreementId: row.agreementId,
     tenderId: row.tenderId,
-    tenderName: row.tenderName,
+    tenderName: joined?.tenderName ?? "",
     agreementNumber: row.agreementNumber,
     agreementDate: row.agreementDate,
     securityDeposit: paiseToRupees(row.securityDepositPaise),
     startDate: row.startDate,
     endDate: row.endDate,
     contractorName: row.contractorName,
-    department: row.department,
+    department: joined?.department ?? "",
     approvalStatus: row.approvalStatus as RecordStatus,
     remarks: row.remarks,
     documentId: row.documentId ?? undefined,
@@ -207,15 +217,22 @@ export function mapAgreement(row: Row<typeof schema.sdAgreements>): Agreement {
   };
 }
 
-export function mapWorkOrder(row: Row<typeof schema.workOrders>): WorkOrder {
+export function mapWorkOrder(
+  row: Row<typeof schema.workOrders>,
+  joined?: {
+    tenderName?: string | null;
+    department?: string | null;
+    siteName?: string | null;
+  },
+): WorkOrder {
   return {
     id: row.id,
     workOrderId: row.workOrderId,
     workOrderNumber: row.workOrderNumber,
     tenderId: row.tenderId,
-    tenderName: row.tenderName,
-    department: row.department,
-    siteName: row.siteName,
+    tenderName: joined?.tenderName ?? "",
+    department: joined?.department ?? "",
+    siteName: joined?.siteName ?? "",
     contractorName: row.contractorName,
     orderDate: row.orderDate,
     startDate: row.startDate,
@@ -234,14 +251,17 @@ export function mapWorkOrder(row: Row<typeof schema.workOrders>): WorkOrder {
   };
 }
 
-export function mapWorkCompletion(row: Row<typeof schema.workCompletions>): WorkCompletion {
+export function mapWorkCompletion(
+  row: Row<typeof schema.workCompletions>,
+  joined?: { siteName?: string | null; supervisorName?: string | null },
+): WorkCompletion {
   return {
     id: row.id,
     completionId: row.completionId,
     tenderId: row.tenderId,
     workOrderId: row.workOrderId,
-    siteName: row.siteName,
-    supervisorName: row.supervisorName,
+    siteName: joined?.siteName ?? "",
+    supervisorName: joined?.supervisorName ?? "",
     workStartDate: row.workStartDate,
     actualCompletionDate: row.actualCompletionDate,
     approvedAmount: paiseToRupees(row.approvedAmountPaise),
@@ -260,17 +280,24 @@ export function mapWorkCompletion(row: Row<typeof schema.workCompletions>): Work
   };
 }
 
-export function mapDailyUpdate(row: Row<typeof schema.dailyUpdates>): SupervisorDailyUpdate {
+export function mapDailyUpdate(
+  row: Row<typeof schema.dailyUpdates>,
+  joined?: {
+    supervisorName?: string | null;
+    siteName?: string | null;
+    workOrderNumber?: string | null;
+  },
+): SupervisorDailyUpdate {
   return {
     id: row.id,
     reportId: row.reportId,
     reportDate: row.reportDate,
     supervisorId: row.supervisorId,
-    supervisorName: row.supervisorName,
+    supervisorName: joined?.supervisorName ?? "",
     siteId: row.siteId,
-    siteName: row.siteName,
+    siteName: joined?.siteName ?? "",
     workOrderId: row.workOrderId ?? undefined,
-    workOrderNumber: row.workOrderNumber ?? undefined,
+    workOrderNumber: joined?.workOrderNumber ?? undefined,
     workCompleted: row.workCompleted,
     progressPercent: row.progressPercent,
     workersPresent: row.workersPresent,
@@ -316,9 +343,6 @@ export function mapDocument(row: Row<typeof schema.documents>): ManagedDocument 
           : row.uploadStatus === "failed"
             ? "failed"
             : "pending",
-    driveFileId: row.driveFileId ?? undefined,
-    driveFolderId: row.driveFolderId ?? undefined,
-    driveWebViewLink: row.driveWebViewLink ?? undefined,
     uploadError: row.uploadError ?? undefined,
     revision: row.revision,
     createdAt: row.createdAt,
@@ -363,6 +387,6 @@ export function mapAuditLog(row: Row<typeof schema.auditLogs>): AuditLog {
     newValue: row.newValue ?? undefined,
     changedFields,
     createdAt: row.createdAt,
-    updatedAt: row.updatedAt,
+    updatedAt: row.createdAt,
   };
 }

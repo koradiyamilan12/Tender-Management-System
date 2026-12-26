@@ -16,7 +16,9 @@ import {
   jsonOk,
   parseJsonBody,
 } from "@/server/http";
+import { prepareAuditInsertIfApprovalExists } from "@/server/repositories/audit-sql";
 import { mapApproval, mapTender } from "@/server/repositories/mappers";
+import { getD1Changes } from "@/server/repositories/pagination";
 import { buildAuditEntry } from "@/server/services/audit";
 import { workflowDecisionSchema } from "@/server/validation/schemas";
 import { workflowOrder, type RecordStatus, type WorkflowStage } from "@/types/domain";
@@ -52,25 +54,19 @@ export async function POST(
     const session = await requirePermission(request, "approvals:decide");
     const { id } = await context.params;
     const body = workflowDecisionSchema.parse(await parseJsonBody(request));
+    const orgId = session.user.orgId;
     const db = await getDb();
 
     const tender = await db
       .select()
       .from(tenders)
-      .where(
-        and(
-          eq(tenders.id, id),
-          eq(tenders.orgId, session.user.orgId),
-          isNull(tenders.deletedAt),
-        ),
-      )
+      .where(and(eq(tenders.id, id), eq(tenders.orgId, orgId), isNull(tenders.deletedAt)))
       .get();
 
     if (!tender) {
       throw new ApiError(404, "NOT_FOUND", "Tender not found.");
     }
 
-    // Prevent stale/duplicate concurrent workflow transitions
     if (body.expectedRevision !== undefined && body.expectedRevision !== tender.revision) {
       throw new ApiError(
         409,
@@ -93,7 +89,7 @@ export async function POST(
           .from(payments)
           .where(
             and(
-              eq(payments.orgId, session.user.orgId),
+              eq(payments.orgId, orgId),
               eq(payments.tenderId, id),
               eq(payments.paymentStatus, "Verified"),
               isNull(payments.deletedAt),
@@ -113,7 +109,7 @@ export async function POST(
           .from(sdAgreements)
           .where(
             and(
-              eq(sdAgreements.orgId, session.user.orgId),
+              eq(sdAgreements.orgId, orgId),
               eq(sdAgreements.tenderId, id),
               eq(sdAgreements.approvalStatus, "Approved"),
               isNull(sdAgreements.deletedAt),
@@ -132,11 +128,7 @@ export async function POST(
           .select({ id: workOrders.id })
           .from(workOrders)
           .where(
-            and(
-              eq(workOrders.orgId, session.user.orgId),
-              eq(workOrders.tenderId, id),
-              isNull(workOrders.deletedAt),
-            ),
+            and(eq(workOrders.orgId, orgId), eq(workOrders.tenderId, id), isNull(workOrders.deletedAt)),
           )
           .get();
         if (!order) {
@@ -152,7 +144,7 @@ export async function POST(
           .from(workCompletions)
           .where(
             and(
-              eq(workCompletions.orgId, session.user.orgId),
+              eq(workCompletions.orgId, orgId),
               eq(workCompletions.tenderId, id),
               eq(workCompletions.inspectionStatus, "Approved"),
               isNull(workCompletions.deletedAt),
@@ -172,6 +164,8 @@ export async function POST(
     const next = computeTransition(currentStage, body.outcome);
     const now = new Date().toISOString();
     const approvalId = crypto.randomUUID();
+    const expectedRev = body.expectedRevision ?? tender.revision;
+    const rejectionReason = body.outcome === "Rejected" ? body.remarks : null;
 
     const auditEntry = buildAuditEntry({
       actor: session.user,
@@ -189,31 +183,29 @@ export async function POST(
       newValue: JSON.stringify({ status: next.status, workflowStage: next.stage }),
     });
 
-    // Atomic D1 batch so tender update, append-only approval, and audit log commit together
+    // Atomic D1 batch where approval + audit log are strictly guarded by the conditional UPDATE.
+    // A losing concurrent update (0 rows changed) inserts ZERO approval or audit rows.
     const d1 = await getRawD1();
     const results = await d1.batch([
       d1
         .prepare(
-          `UPDATE tenders SET status = ?, workflow_stage = ?, revision = revision + 1, updated_at = ?, updated_by = ?
+          `UPDATE tenders
+           SET status = ?, workflow_stage = ?, revision = revision + 1, updated_at = ?, updated_by = ?
            WHERE id = ? AND org_id = ? AND revision = ? AND deleted_at IS NULL`,
         )
-        .bind(
-          next.status,
-          next.stage,
-          now,
-          session.user.id,
-          id,
-          session.user.orgId,
-          tender.revision,
-        ),
+        .bind(next.status, next.stage, now, session.user.id, id, orgId, expectedRev),
       d1
         .prepare(
-          `INSERT INTO approvals (id, org_id, tender_id, stage, previous_status, new_status, changed_by_user_id, changed_by, remarks, supporting_document, rejection_reason, revision, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+          `INSERT INTO approvals (
+             id, org_id, tender_id, stage, previous_status, new_status,
+             changed_by_user_id, changed_by, remarks, supporting_document, rejection_reason, created_at
+           )
+           SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+           WHERE changes() = 1`,
         )
         .bind(
           approvalId,
-          session.user.orgId,
+          orgId,
           id,
           currentStage,
           tender.status,
@@ -222,36 +214,13 @@ export async function POST(
           session.user.name,
           body.remarks,
           body.supportingDocument ?? null,
-          body.outcome === "Rejected" ? body.remarks : null,
-          now,
+          rejectionReason,
           now,
         ),
-      d1
-        .prepare(
-          `INSERT INTO audit_logs (id, org_id, log_id, action, module, record_id, description, actor_user_id, user, request_id, previous_value, new_value, changed_fields_json, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        )
-        .bind(
-          auditEntry.id,
-          auditEntry.orgId,
-          auditEntry.logId,
-          auditEntry.action,
-          auditEntry.module,
-          auditEntry.recordId,
-          auditEntry.description,
-          auditEntry.actorUserId,
-          auditEntry.user,
-          auditEntry.requestId,
-          auditEntry.previousValue,
-          auditEntry.newValue,
-          auditEntry.changedFieldsJson,
-          auditEntry.createdAt,
-          auditEntry.updatedAt,
-        ),
+      prepareAuditInsertIfApprovalExists(d1, auditEntry, approvalId),
     ]);
 
-    const updateChanges = (results[0]?.meta as { changes?: number } | undefined)?.changes ?? 0;
-    if (updateChanges === 0) {
+    if (getD1Changes(results[0]) === 0) {
       throw new ApiError(
         409,
         "WORKFLOW_CONFLICT",
@@ -259,15 +228,34 @@ export async function POST(
       );
     }
 
-    const [updatedTender, createdApproval] = await Promise.all([
-      db.select().from(tenders).where(eq(tenders.id, id)).get(),
-      db.select().from(approvals).where(eq(approvals.id, approvalId)).get(),
-    ]);
+    const updatedTenderRow: typeof tenders.$inferSelect = {
+      ...tender,
+      status: next.status,
+      workflowStage: next.stage,
+      revision: expectedRev + 1,
+      updatedAt: now,
+      updatedBy: session.user.id,
+    };
+
+    const createdApprovalRow: typeof approvals.$inferSelect = {
+      id: approvalId,
+      orgId,
+      tenderId: id,
+      stage: currentStage,
+      previousStatus: tender.status,
+      newStatus: next.status,
+      changedByUserId: session.user.id,
+      changedBy: session.user.name,
+      remarks: body.remarks,
+      supportingDocument: body.supportingDocument ?? null,
+      rejectionReason,
+      createdAt: now,
+    };
 
     return jsonOk(
       {
-        tender: mapTender(updatedTender!),
-        approval: mapApproval(createdApproval!),
+        tender: mapTender(updatedTenderRow),
+        approval: mapApproval(createdApprovalRow),
       },
       { requestId },
     );

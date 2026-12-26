@@ -178,7 +178,9 @@ export function SupervisorUpdatesView() {
         await updateRecord(
           "dailyUpdates",
           editing.id,
-          record,
+          editing.revision
+            ? ({ ...record, expectedRevision: editing.revision } as SupervisorDailyUpdate)
+            : record,
           "Daily update edited",
           `${record.reportId} for ${record.siteName} was updated.`,
         );

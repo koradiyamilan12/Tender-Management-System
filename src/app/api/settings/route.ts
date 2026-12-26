@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { organizations, settings } from "@/db/schema";
+import { CURRENT_SCHEMA_VERSION } from "@/lib/app-info";
 import { requirePermission } from "@/server/auth/guards";
 import { createRequestId, jsonError, jsonOk, parseJsonBody } from "@/server/http";
 import { appendAuditLog } from "@/server/services/audit";
@@ -16,10 +17,16 @@ export async function GET(request: Request) {
   try {
     const session = await requirePermission(request, "settings:read");
     const db = await getDb();
-    const [row, org] = await Promise.all([
-      db.select().from(settings).where(and(eq(settings.orgId, session.user.orgId), eq(settings.key, SETTINGS_KEY))).get(),
-      db.select().from(organizations).where(eq(organizations.id, session.user.orgId)).get(),
+    const [rowList, orgList] = await db.batch([
+      db
+        .select()
+        .from(settings)
+        .where(and(eq(settings.orgId, session.user.orgId), eq(settings.key, SETTINGS_KEY)))
+        .limit(1),
+      db.select().from(organizations).where(eq(organizations.id, session.user.orgId)).limit(1),
     ]);
+    const row = rowList[0];
+    const org = orgList[0];
     let stored: Record<string, unknown> = {};
     if (row?.valueJson) {
       try {
@@ -36,7 +43,7 @@ export async function GET(request: Request) {
         autoSyncEnabled: false,
         maxUploadBytes: DEFAULT_MAX_UPLOAD_BYTES,
         allowedExtensions: DEFAULT_ALLOWED_EXTENSIONS,
-        schemaVersion: 4,
+        schemaVersion: CURRENT_SCHEMA_VERSION,
         ...stored,
       },
       { requestId },
@@ -54,11 +61,11 @@ export async function PATCH(request: Request) {
     const db = await getDb();
     const now = new Date().toISOString();
 
-    if (body.organizationName) {
-      await db.update(organizations).set({ name: body.organizationName, updatedAt: now }).where(eq(organizations.id, session.user.orgId));
-    }
-
-    const existing = await db.select().from(settings).where(and(eq(settings.orgId, session.user.orgId), eq(settings.key, SETTINGS_KEY))).get();
+    const existing = await db
+      .select()
+      .from(settings)
+      .where(and(eq(settings.orgId, session.user.orgId), eq(settings.key, SETTINGS_KEY)))
+      .get();
     let current: Record<string, unknown> = {};
     if (existing?.valueJson) {
       try {
@@ -67,11 +74,10 @@ export async function PATCH(request: Request) {
         current = {};
       }
     }
-    const { organizationName: _orgName, ...rest } = body;
-    void _orgName;
+    const { organizationName, ...rest } = body;
     const next = { ...current, ...rest };
 
-    await db
+    const upsertSettings = db
       .insert(settings)
       .values({
         id: existing?.id ?? crypto.randomUUID(),
@@ -82,11 +88,30 @@ export async function PATCH(request: Request) {
         updatedBy: session.user.id,
       })
       .onConflictDoUpdate({
-        target: settings.id,
+        target: [settings.orgId, settings.key],
         set: { valueJson: JSON.stringify(next), updatedAt: now, updatedBy: session.user.id },
       });
 
-    await appendAuditLog({ actor: session.user, action: "Settings updated", module: "Settings", recordId: session.user.orgId, description: "Organization settings updated.", requestId });
+    if (organizationName) {
+      await db.batch([
+        db
+          .update(organizations)
+          .set({ name: organizationName, updatedAt: now })
+          .where(eq(organizations.id, session.user.orgId)),
+        upsertSettings,
+      ]);
+    } else {
+      await upsertSettings;
+    }
+
+    await appendAuditLog({
+      actor: session.user,
+      action: "Settings updated",
+      module: "Settings",
+      recordId: session.user.orgId,
+      description: "Organization settings updated.",
+      requestId,
+    });
     return jsonOk({ settings: next }, { requestId });
   } catch (error) {
     return jsonError(error, requestId, "settings_update_error");

@@ -116,7 +116,7 @@ export function TenderFormView({ tender }: { tender?: Tender }) {
     defaultValues: defaultValuesFor(tender),
   });
 
-  const { handleSubmit, getValues, reset, formState } = methods;
+  const { handleSubmit, reset, formState } = methods;
   const registerUnsavedGuard = usePwaStore((s) => s.registerUnsavedGuard);
 
   useEffect(() => {
@@ -139,9 +139,12 @@ export function TenderFormView({ tender }: { tender?: Tender }) {
 
     setSaving(true);
     try {
+      const trimmedSiteName = formValues.siteName.trim();
       const site =
-        sites.find((item) => item.id === tender?.siteId) ??
-        sites.find((item) => item.name === formValues.siteName);
+        sites.find((item) => item.name.toLowerCase() === trimmedSiteName.toLowerCase()) ??
+        (tender?.siteId && tender.siteName.trim().toLowerCase() === trimmedSiteName.toLowerCase()
+          ? sites.find((item) => item.id === tender.siteId)
+          : undefined);
       const supervisor = supervisors.find((item) => item.id === formValues.supervisorId);
 
       const payload = {
@@ -164,15 +167,19 @@ export function TenderFormView({ tender }: { tender?: Tender }) {
         validityDays: tender?.validityDays ?? 120,
         paymentMode: tender?.paymentMode ?? "NEFT",
         financialRemarks: tender?.financialRemarks ?? "",
-        siteId: site?.id ?? tender?.siteId ?? null,
-        siteName: site?.name ?? formValues.siteName.trim(),
+        siteId:
+          site?.id ??
+          (tender?.siteId && tender.siteName.trim().toLowerCase() === trimmedSiteName.toLowerCase()
+            ? tender.siteId
+            : null),
+        siteName: site?.name ?? trimmedSiteName,
         siteAddress: site?.address ?? tender?.siteAddress ?? "",
         district: formValues.district.trim(),
         taluka: formValues.taluka ?? "",
         city: site?.city ?? tender?.city ?? "",
         state: site?.state ?? tender?.state ?? "Gujarat",
         pinCode: site?.pinCode ?? tender?.pinCode ?? "",
-        supervisorId: supervisor?.id ?? formValues.supervisorId,
+        supervisorId: supervisor?.id ?? (formValues.supervisorId.trim() || null),
         supervisorName: supervisor?.name ?? tender?.supervisorName ?? "",
         siteContact: supervisor?.mobile ?? tender?.siteContact ?? "",
         assignedEmployee: formValues.assignedEmployee.trim(),
@@ -187,24 +194,34 @@ export function TenderFormView({ tender }: { tender?: Tender }) {
         : await apiPost<{ item: Tender }>("/api/tenders", payload);
       const target = res.item;
 
+      let uploadFailed = false;
       if (file) {
-        const fd = new FormData();
-        fd.append("file", file);
-        fd.append("tenderId", target.id);
-        fd.append("title", `Tender attachment — ${target.tenderId}`);
-        fd.append("category", "Tender Documents");
-        fd.append("description", "Tender registration attachment.");
-        await apiPost("/api/documents/upload", fd);
+        try {
+          const fd = new FormData();
+          fd.append("file", file);
+          fd.append("tenderId", target.id);
+          fd.append("title", `Tender attachment — ${target.tenderId}`);
+          fd.append("category", "Tender Documents");
+          fd.append("description", "Tender registration attachment.");
+          await apiPost("/api/documents/upload", fd);
+        } catch (uploadErr) {
+          uploadFailed = true;
+          toast.warning(
+            `Tender saved, but attachment upload failed: ${formatErrorForUser(uploadErr)}`,
+          );
+        }
       }
 
-      bumpDataVersion(file ? ["tenders", "documents"] : ["tenders"]);
-      toast.success(
-        tender
-          ? "Tender updated successfully."
-          : submit
-            ? "Tender submitted successfully."
-            : "Tender draft saved successfully.",
-      );
+      bumpDataVersion(file && !uploadFailed ? ["tenders", "documents"] : ["tenders"]);
+      if (!uploadFailed) {
+        toast.success(
+          tender
+            ? "Tender updated successfully."
+            : submit
+              ? "Tender submitted successfully."
+              : "Tender draft saved successfully.",
+        );
+      }
       router.push(`/tenders/${target.id}`);
     } catch (error) {
       toast.error(formatErrorForUser(error));
@@ -386,7 +403,7 @@ export function TenderFormView({ tender }: { tender?: Tender }) {
                 type="button"
                 variant="secondary"
                 loading={saving}
-                onClick={() => void save(getValues(), false)}
+                onClick={handleSubmit((vals) => void save(vals, false))}
               >
                 <Save size={18} /> Save as Draft
               </Button>

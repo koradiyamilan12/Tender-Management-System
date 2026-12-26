@@ -14,8 +14,11 @@ const PAGE_SIZE = 30;
 
 export function NotificationsView() {
   const { data: notices, loading, error, reload } = useNotificationsData();
+  const user = useAppStore((s) => s.user);
+  const canWrite = user?.role !== "Viewer";
   const mark = useAppStore((s) => s.markNotification);
   const markAll = useAppStore((s) => s.markAllNotificationsRead);
+  const [markingAll, setMarkingAll] = useState(false);
   const [filter, setFilter] = useState("all");
   const [page, setPage] = useState(1);
 
@@ -42,15 +45,27 @@ export function NotificationsView() {
         title="Notifications"
         description="Alerts about deadlines, approvals, and payments that need your attention."
         actions={
-          <Button
-            variant="secondary"
-            onClick={() => {
-              markAll();
-              toast.success("All notifications marked as read.");
-            }}
-          >
-            <CheckCheck /> Mark all read
-          </Button>
+          canWrite ? (
+            <Button
+              variant="secondary"
+              loading={markingAll}
+              onClick={async () => {
+                setMarkingAll(true);
+                try {
+                  await markAll();
+                  toast.success("All notifications marked as read.");
+                } catch (err) {
+                  toast.error(
+                    err instanceof Error ? err.message : "Could not mark notifications as read.",
+                  );
+                } finally {
+                  setMarkingAll(false);
+                }
+              }}
+            >
+              <CheckCheck /> Mark all read
+            </Button>
+          ) : undefined
         }
       />
       <Panel
@@ -97,7 +112,11 @@ export function NotificationsView() {
                 <div className="activity-copy" style={{ flex: 1 }}>
                   <Link
                     href={item.tenderId ? `/tenders/${item.tenderId}` : "/notifications"}
-                    onClick={() => void mark(item.id, true)}
+                    onClick={() => {
+                      if (canWrite && !item.read) {
+                        void mark(item.id, true).catch(() => {});
+                      }
+                    }}
                   >
                     <strong>{item.title}</strong>
                   </Link>
@@ -107,8 +126,17 @@ export function NotificationsView() {
                     {item.read ? "Read" : "Unread"}
                   </span>
                 </div>
-                {!item.read && (
-                  <Button size="sm" onClick={() => void mark(item.id, true)}>
+                {canWrite && !item.read && (
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      void mark(item.id, true).catch((err) => {
+                        toast.error(
+                          err instanceof Error ? err.message : "Could not update notification.",
+                        );
+                      });
+                    }}
+                  >
                     Mark read
                   </Button>
                 )}

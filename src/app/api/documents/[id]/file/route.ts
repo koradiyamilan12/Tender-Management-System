@@ -53,7 +53,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
       await db
         .update(documents)
         .set({ uploadStatus: "missing", updatedAt: new Date().toISOString() })
-        .where(eq(documents.id, id));
+        .where(and(eq(documents.id, id), eq(documents.orgId, session.user.orgId)));
       throw new ApiError(404, "OBJECT_MISSING", "File binary could not be located in R2 storage.");
     }
 

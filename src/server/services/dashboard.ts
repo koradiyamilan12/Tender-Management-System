@@ -141,7 +141,7 @@ export async function getDashboardSummary(
       .select()
       .from(auditLogs)
       .where(eq(auditLogs.orgId, orgId))
-      .orderBy(desc(auditLogs.createdAt))
+      .orderBy(desc(auditLogs.createdAt), desc(auditLogs.id))
       .limit(8),
   ]);
 

@@ -32,7 +32,6 @@ export function buildAuditEntry(params: {
     newValue: params.newValue ?? null,
     changedFieldsJson: params.changedFields ? JSON.stringify(params.changedFields) : null,
     createdAt: now,
-    updatedAt: now,
   };
 }
 

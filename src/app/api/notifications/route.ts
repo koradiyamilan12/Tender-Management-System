@@ -35,7 +35,7 @@ export async function GET(request: Request) {
         .select()
         .from(notifications)
         .where(eq(notifications.orgId, session.user.orgId))
-        .orderBy(desc(notifications.createdAt))
+        .orderBy(desc(notifications.createdAt), desc(notifications.id))
         .limit(200),
       db
         .select({ count: sql<number>`count(*)` })
@@ -95,7 +95,7 @@ export async function POST(request: Request) {
             updatedAt: now,
           })
           .onConflictDoUpdate({
-            target: notifications.id,
+            target: [notifications.orgId, notifications.notificationId],
             set: { title: n.title, message: n.message, dueDate: n.dueDate ?? null, updatedAt: now },
           }),
       );

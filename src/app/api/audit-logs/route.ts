@@ -41,7 +41,7 @@ export async function GET(request: Request) {
         .select()
         .from(auditLogs)
         .where(whereClause)
-        .orderBy(desc(auditLogs.createdAt))
+        .orderBy(desc(auditLogs.createdAt), desc(auditLogs.id))
         .limit(paging.pageSize)
         .offset(offset),
       db
@@ -53,14 +53,16 @@ export async function GET(request: Request) {
 
     const total = Number(countRow?.count ?? 0);
     const pageCount = Math.max(1, Math.ceil(total / paging.pageSize));
+    const safePage = Math.min(paging.page, pageCount);
 
     return jsonOk(
       {
         items: rows.map(mapAuditLog),
         total,
-        page: Math.min(paging.page, pageCount),
+        page: safePage,
         pageSize: paging.pageSize,
         pageCount,
+        hasNextPage: safePage < pageCount,
       },
       { requestId },
     );

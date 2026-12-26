@@ -1,6 +1,6 @@
 import { and, desc, eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { users } from "@/db/schema";
+import { auditLogs, users } from "@/db/schema";
 import { requirePermission } from "@/server/auth/guards";
 import { hashPassword } from "@/server/auth/password";
 import {
@@ -10,7 +10,7 @@ import {
   jsonOk,
   parseJsonBody,
 } from "@/server/http";
-import { appendAuditLog } from "@/server/services/audit";
+import { buildAuditEntry } from "@/server/services/audit";
 import { createUserSchema } from "@/server/validation/schemas";
 
 export const dynamic = "force-dynamic";
@@ -64,23 +64,7 @@ export async function POST(request: Request) {
     const now = new Date().toISOString();
     const id = crypto.randomUUID();
     const passwordHash = await hashPassword(body.password);
-
-    await db.insert(users).values({
-      id,
-      orgId: session.user.orgId,
-      name: body.name,
-      email,
-      passwordHash,
-      role: body.role,
-      isActive: body.isActive ?? true,
-      supervisorId: body.supervisorId || null,
-      createdAt: now,
-      updatedAt: now,
-      createdBy: session.user.id,
-      updatedBy: session.user.id,
-    });
-
-    await appendAuditLog({
+    const auditEntry = buildAuditEntry({
       actor: session.user,
       action: "User created",
       module: "Users & Roles",
@@ -88,6 +72,24 @@ export async function POST(request: Request) {
       description: `Created ${body.role} account for ${body.name} (${email}).`,
       requestId,
     });
+
+    await db.batch([
+      db.insert(users).values({
+        id,
+        orgId: session.user.orgId,
+        name: body.name,
+        email,
+        passwordHash,
+        role: body.role,
+        isActive: body.isActive ?? true,
+        supervisorId: body.supervisorId || null,
+        createdAt: now,
+        updatedAt: now,
+        createdBy: session.user.id,
+        updatedBy: session.user.id,
+      }),
+      db.insert(auditLogs).values(auditEntry),
+    ]);
 
     return jsonOk(
       {

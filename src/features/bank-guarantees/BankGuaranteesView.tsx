@@ -247,12 +247,15 @@ export function BankGuaranteesView() {
       createdAt: existing?.createdAt ?? stamp,
       updatedAt: stamp,
     };
+    const payload = existing?.revision
+      ? ({ ...entity, expectedRevision: existing.revision } as BankGuarantee)
+      : entity;
     try {
       if (existing) {
         await updateRecord(
           "bankGuarantees",
           existing.id,
-          entity,
+          payload,
           "Bank guarantee updated",
           `${entity.guaranteeNumber} was updated.`,
         );

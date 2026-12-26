@@ -87,11 +87,11 @@ export async function DELETE(request: Request, context: { params: Promise<{ id: 
     if (!existing) throw new ApiError(404, "NOT_FOUND", "Document not found.");
 
     const now = new Date().toISOString();
-    // Explicit pending_delete transition before R2 delete
+    // Explicit pending_delete transition before R2 delete (scoped to orgId)
     await db
       .update(documents)
       .set({ deleteStatus: "pending_delete", updatedAt: now, updatedBy: session.user.id })
-      .where(eq(documents.id, id));
+      .where(and(eq(documents.id, id), eq(documents.orgId, session.user.orgId)));
 
     let r2Deleted = false;
     if (existing.objectKey) {
@@ -131,7 +131,7 @@ export async function DELETE(request: Request, context: { params: Promise<{ id: 
         updatedAt: now,
         updatedBy: session.user.id,
       })
-      .where(eq(documents.id, id));
+      .where(and(eq(documents.id, id), eq(documents.orgId, session.user.orgId)));
 
     await appendAuditLog({
       actor: session.user,

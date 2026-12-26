@@ -6,17 +6,21 @@ import { FormProvider, useForm } from "react-hook-form";
 import { z } from "zod";
 import { Button, Panel } from "@/components/common";
 import { RhfInput, RhfSelect, RhfTextArea } from "@/components/forms/RhfFields";
-import type { AnyEntity, Site, Tender } from "@/types/domain";
+import type { AnyEntity, Site, Tender, WorkOrder } from "@/types/domain";
 
 export type FormValues = Record<string, string | number>;
-export type ContextData = { tenders: Tender[]; sites: Site[] };
+export type ContextData = { tenders: Tender[]; sites: Site[]; workOrders: WorkOrder[] };
 
 export type Field = {
   name: string;
   label: string;
   type?: "text" | "number" | "date" | "textarea" | "select" | "email" | "tel";
   required?: boolean;
-  options?: (ctx: ContextData) => { value: string; label: string }[];
+  options?: (
+    ctx: ContextData,
+    values: FormValues,
+    existing?: AnyEntity,
+  ) => { value: string; label: string }[];
 };
 
 export type Configuration = {
@@ -99,6 +103,8 @@ export function RecordEditor({
     }
   }, [open, entity, config, methods]);
 
+  const currentValues = methods.watch();
+
   return (
     <Panel
       title={`${entity ? "Edit" : "Add"} ${config.singular}`}
@@ -131,7 +137,7 @@ export function RecordEditor({
                   name={field.name}
                   label={field.label}
                   required={field.required}
-                  options={field.options?.(ctx) ?? []}
+                  options={field.options?.(ctx, currentValues, entity) ?? []}
                 />
               ) : (
                 <RhfInput

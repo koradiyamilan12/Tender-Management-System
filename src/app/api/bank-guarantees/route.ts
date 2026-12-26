@@ -1,11 +1,13 @@
-import { and, desc, eq, isNull, like, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, like, or, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { bankGuarantees, tenders } from "@/db/schema";
+import { auditLogs, bankGuarantees, tenders } from "@/db/schema";
 import { rupeesToPaise } from "@/lib/money";
 import { requirePermission } from "@/server/auth/guards";
 import { ApiError, createRequestId, jsonError, jsonOk, parseJsonBody } from "@/server/http";
+import { selectBankGuaranteesWithTender } from "@/server/repositories/joined-queries";
 import { mapBankGuarantee } from "@/server/repositories/mappers";
-import { appendAuditLog } from "@/server/services/audit";
+import { buildPageMeta } from "@/server/repositories/pagination";
+import { buildAuditEntry } from "@/server/services/audit";
 import { bankGuaranteeSchema, paginationQuerySchema } from "@/server/validation/schemas";
 
 export const dynamic = "force-dynamic";
@@ -21,16 +23,19 @@ export async function GET(request: Request) {
       search: url.searchParams.get("search") ?? "",
     });
     const status = url.searchParams.get("status")?.trim() || "";
+    const orgId = session.user.orgId;
     const db = await getDb();
-    const conditions = [eq(bankGuarantees.orgId, session.user.orgId), isNull(bankGuarantees.deletedAt)];
+
+    const conditions = [eq(bankGuarantees.orgId, orgId), isNull(bankGuarantees.deletedAt)];
     if (status) conditions.push(eq(bankGuarantees.status, status));
-    if (paging.search.trim()) {
+    const hasSearch = Boolean(paging.search.trim());
+    if (hasSearch) {
       const p = `%${paging.search.trim()}%`;
       conditions.push(
         or(
           like(bankGuarantees.guaranteeId, p),
           like(bankGuarantees.guaranteeNumber, p),
-          like(bankGuarantees.tenderName, p),
+          like(tenders.name, p),
           like(bankGuarantees.issuingBank, p),
           like(bankGuarantees.applicant, p),
           like(bankGuarantees.beneficiary, p),
@@ -39,18 +44,32 @@ export async function GET(request: Request) {
     }
     const whereClause = and(...conditions);
     const offset = (paging.page - 1) * paging.pageSize;
-    const [rows, countRow] = await Promise.all([
-      db.select().from(bankGuarantees).where(whereClause).orderBy(desc(bankGuarantees.updatedAt)).limit(paging.pageSize).offset(offset).all(),
-      db.select({ count: sql<number>`count(*)` }).from(bankGuarantees).where(whereClause).get(),
+
+    const countQuery = hasSearch
+      ? db
+          .select({ count: sql<number>`count(*)` })
+          .from(bankGuarantees)
+          .innerJoin(
+            tenders,
+            and(eq(tenders.orgId, bankGuarantees.orgId), eq(tenders.id, bankGuarantees.tenderId)),
+          )
+          .where(whereClause)
+      : db.select({ count: sql<number>`count(*)` }).from(bankGuarantees).where(whereClause);
+
+    const [rows, countRows] = await db.batch([
+      selectBankGuaranteesWithTender(db)
+        .where(whereClause)
+        .orderBy(desc(bankGuarantees.updatedAt), desc(bankGuarantees.id))
+        .limit(paging.pageSize)
+        .offset(offset),
+      countQuery,
     ]);
-    const total = Number(countRow?.count ?? 0);
+
+    const meta = buildPageMeta(countRows[0]?.count, paging.page, paging.pageSize);
     return jsonOk(
       {
-        items: rows.map(mapBankGuarantee),
-        total,
-        page: paging.page,
-        pageSize: paging.pageSize,
-        pageCount: Math.max(1, Math.ceil(total / paging.pageSize)),
+        items: rows.map((r) => mapBankGuarantee(r.row, { tenderName: r.tenderName })),
+        ...meta,
       },
       { requestId },
     );
@@ -64,44 +83,19 @@ export async function POST(request: Request) {
   try {
     const session = await requirePermission(request, "bankGuarantees:write");
     const body = bankGuaranteeSchema.parse(await parseJsonBody(request));
+    const orgId = session.user.orgId;
     const db = await getDb();
+
     const tender = await db
       .select({ id: tenders.id, name: tenders.name })
       .from(tenders)
-      .where(and(eq(tenders.id, body.tenderId), eq(tenders.orgId, session.user.orgId), isNull(tenders.deletedAt)))
+      .where(and(eq(tenders.id, body.tenderId), eq(tenders.orgId, orgId), isNull(tenders.deletedAt)))
       .get();
     if (!tender) throw new ApiError(404, "TENDER_NOT_FOUND", "Linked tender does not exist.");
 
     const now = new Date().toISOString();
     const id = crypto.randomUUID();
-    await db.insert(bankGuarantees).values({
-      id,
-      orgId: session.user.orgId,
-      guaranteeId: body.guaranteeId,
-      guaranteeNumber: body.guaranteeNumber,
-      tenderId: tender.id,
-      tenderName: tender.name,
-      guaranteeType: body.guaranteeType,
-      beneficiary: body.beneficiary,
-      applicant: body.applicant,
-      issuingBank: body.issuingBank,
-      bankBranch: body.bankBranch,
-      guaranteeAmountPaise: rupeesToPaise(body.guaranteeAmount),
-      currency: "INR",
-      issueDate: body.issueDate,
-      expiryDate: body.expiryDate,
-      claimExpiryDate: body.claimExpiryDate,
-      status: body.status,
-      confirmationStatus: body.confirmationStatus,
-      remarks: body.remarks,
-      revision: 1,
-      deletedAt: null,
-      createdAt: now,
-      updatedAt: now,
-      createdBy: session.user.id,
-      updatedBy: session.user.id,
-    });
-    await appendAuditLog({
+    const auditEntry = buildAuditEntry({
       actor: session.user,
       action: "Bank guarantee created",
       module: "Bank Guarantees",
@@ -109,8 +103,45 @@ export async function POST(request: Request) {
       description: `${body.guaranteeNumber} was created.`,
       requestId,
     });
-    const created = await db.select().from(bankGuarantees).where(eq(bankGuarantees.id, id)).get();
-    return jsonOk({ item: mapBankGuarantee(created!) }, { status: 201, requestId });
+
+    const [inserted] = await db.batch([
+      db
+        .insert(bankGuarantees)
+        .values({
+          id,
+          orgId,
+          guaranteeId: body.guaranteeId,
+          guaranteeNumber: body.guaranteeNumber,
+          tenderId: tender.id,
+          guaranteeType: body.guaranteeType,
+          beneficiary: body.beneficiary,
+          applicant: body.applicant,
+          issuingBank: body.issuingBank,
+          bankBranch: body.bankBranch,
+          guaranteeAmountPaise: rupeesToPaise(body.guaranteeAmount),
+          currency: "INR",
+          issueDate: body.issueDate,
+          expiryDate: body.expiryDate,
+          claimExpiryDate: body.claimExpiryDate,
+          status: body.status,
+          confirmationStatus: body.confirmationStatus,
+          remarks: body.remarks,
+          revision: 1,
+          deletedAt: null,
+          createdAt: now,
+          updatedAt: now,
+          createdBy: session.user.id,
+          updatedBy: session.user.id,
+        })
+        .returning(),
+      db.insert(auditLogs).values(auditEntry),
+    ]);
+
+    void asc;
+    return jsonOk(
+      { item: mapBankGuarantee(inserted[0], { tenderName: tender.name }) },
+      { status: 201, requestId },
+    );
   } catch (error) {
     return jsonError(error, requestId, "bg_create_error");
   }

@@ -1,4 +1,13 @@
-import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { sql } from "drizzle-orm";
+import {
+  check,
+  foreignKey,
+  index,
+  integer,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from "drizzle-orm/sqlite-core";
 import { organizations } from "./auth";
 import { tenders } from "./tenders";
 
@@ -10,11 +19,11 @@ export const documents = sqliteTable(
       .notNull()
       .references(() => organizations.id, { onDelete: "restrict" }),
     documentId: text("document_id").notNull(),
-    tenderId: text("tender_id").references(() => tenders.id, { onDelete: "set null" }),
-    title: text("title").notNull(), // display name
+    tenderId: text("tender_id"),
+    title: text("title").notNull(),
     originalFileName: text("original_file_name").notNull(),
-    fileName: text("file_name").notNull(), // current download file name (renamable without copying R2 object)
-    objectKey: text("object_key"), // R2 object key (null for metadata-only records)
+    fileName: text("file_name").notNull(),
+    objectKey: text("object_key"),
     mimeType: text("mime_type").notNull(),
     sizeBytes: integer("size_bytes").notNull().default(0),
     sha256: text("sha256"),
@@ -34,10 +43,6 @@ export const documents = sqliteTable(
       .notNull()
       .default("active"),
     uploadError: text("upload_error"),
-    // Optional legacy Google Drive cross-reference
-    driveFileId: text("drive_file_id"),
-    driveFolderId: text("drive_folder_id"),
-    driveWebViewLink: text("drive_web_view_link"),
     uploadedAt: text("uploaded_at"),
     revision: integer("revision").notNull().default(1),
     deletedAt: text("deleted_at"),
@@ -47,14 +52,45 @@ export const documents = sqliteTable(
     updatedBy: text("updated_by"),
   },
   (table) => [
+    uniqueIndex("docs_org_id_uq").on(table.orgId, table.id),
     uniqueIndex("docs_org_doc_id_uq").on(table.orgId, table.documentId),
-    index("docs_org_tender_idx").on(table.orgId, table.tenderId),
-    index("docs_org_category_idx").on(table.orgId, table.category),
-    index("docs_org_sha256_idx").on(table.orgId, table.sha256),
-    index("docs_org_upload_status_idx").on(table.orgId, table.uploadStatus),
-    index("docs_org_created_idx").on(table.orgId, table.createdAt),
-    index("docs_org_del_created_idx").on(table.orgId, table.deletedAt, table.createdAt),
-    index("docs_object_key_idx").on(table.objectKey),
+    uniqueIndex("docs_object_key_uq")
+      .on(table.objectKey)
+      .where(sql`${table.objectKey} IS NOT NULL`),
+    foreignKey({
+      name: "docs_org_tender_fk",
+      columns: [table.orgId, table.tenderId],
+      foreignColumns: [tenders.orgId, tenders.id],
+    }).onDelete("restrict"),
+    index("docs_active_org_created_idx")
+      .on(table.orgId, table.createdAt, table.id)
+      .where(sql`${table.deletedAt} IS NULL`),
+    index("docs_active_org_tender_idx")
+      .on(table.orgId, table.tenderId)
+      .where(sql`${table.deletedAt} IS NULL AND ${table.tenderId} IS NOT NULL`),
+    index("docs_active_org_category_idx")
+      .on(table.orgId, table.category)
+      .where(sql`${table.deletedAt} IS NULL`),
+    index("docs_active_org_sha256_idx")
+      .on(table.orgId, table.sha256)
+      .where(sql`${table.deletedAt} IS NULL AND ${table.sha256} IS NOT NULL`),
+    index("docs_active_org_upload_status_idx")
+      .on(table.orgId, table.uploadStatus)
+      .where(sql`${table.deletedAt} IS NULL`),
+    index("docs_pending_delete_idx")
+      .on(table.orgId, table.deleteStatus)
+      .where(sql`${table.deleteStatus} = 'pending_delete'`),
+    check("docs_size_chk", sql`${table.sizeBytes} >= 0`),
+    check("docs_source_chk", sql`${table.source} IN ('Upload','Generated')`),
+    check(
+      "docs_upload_status_chk",
+      sql`${table.uploadStatus} IN ('pending','uploading','ready','failed','missing')`,
+    ),
+    check(
+      "docs_delete_status_chk",
+      sql`${table.deleteStatus} IN ('active','pending_delete','deleted')`,
+    ),
+    check("docs_revision_chk", sql`${table.revision} >= 1`),
   ],
 );
 
@@ -66,24 +102,38 @@ export const notifications = sqliteTable(
       .notNull()
       .references(() => organizations.id, { onDelete: "cascade" }),
     notificationId: text("notification_id").notNull(),
-    userId: text("user_id"), // null = org-wide
+    userId: text("user_id"),
     title: text("title").notNull(),
     message: text("message").notNull(),
     kind: text("kind", {
       enum: ["deadline", "approval", "payment", "agreement", "work"],
     }).notNull(),
     read: integer("read", { mode: "boolean" }).notNull().default(false),
-    tenderId: text("tender_id").references(() => tenders.id, { onDelete: "set null" }),
+    tenderId: text("tender_id"),
     dueDate: text("due_date"),
     createdAt: text("created_at").notNull(),
     updatedAt: text("updated_at").notNull(),
   },
   (table) => [
     uniqueIndex("notif_org_notif_id_uq").on(table.orgId, table.notificationId),
-    index("notif_org_read_idx").on(table.orgId, table.read),
+    foreignKey({
+      name: "notif_org_tender_fk",
+      columns: [table.orgId, table.tenderId],
+      foreignColumns: [tenders.orgId, tenders.id],
+    }).onDelete("restrict"),
+    index("notif_org_created_idx").on(table.orgId, table.createdAt, table.id),
+    index("notif_org_unread_idx")
+      .on(table.orgId, table.createdAt)
+      .where(sql`${table.read} = 0`),
     index("notif_org_kind_idx").on(table.orgId, table.kind),
-    index("notif_org_due_idx").on(table.orgId, table.dueDate),
-    index("notif_org_created_idx").on(table.orgId, table.createdAt),
+    index("notif_org_due_idx")
+      .on(table.orgId, table.dueDate)
+      .where(sql`${table.dueDate} IS NOT NULL`),
+    check(
+      "notif_kind_chk",
+      sql`${table.kind} IN ('deadline','approval','payment','agreement','work')`,
+    ),
+    check("notif_read_chk", sql`${table.read} IN (0, 1)`),
   ],
 );
 
@@ -103,18 +153,18 @@ export const auditLogs = sqliteTable(
     recordId: text("record_id").notNull(),
     description: text("description").notNull(),
     actorUserId: text("actor_user_id"),
+    // Explicit historical actor snapshot preserved if user is later renamed/deactivated
     user: text("user").notNull(),
     requestId: text("request_id"),
     previousValue: text("previous_value"),
     newValue: text("new_value"),
     changedFieldsJson: text("changed_fields_json"),
     createdAt: text("created_at").notNull(),
-    updatedAt: text("updated_at").notNull(),
   },
   (table) => [
-    index("audit_org_created_idx").on(table.orgId, table.createdAt),
-    index("audit_org_record_idx").on(table.orgId, table.recordId),
-    index("audit_org_module_idx").on(table.orgId, table.module),
+    index("audit_org_created_idx").on(table.orgId, table.createdAt, table.id),
+    index("audit_org_record_idx").on(table.orgId, table.recordId, table.createdAt),
+    index("audit_org_module_idx").on(table.orgId, table.module, table.createdAt),
   ],
 );
 
@@ -141,14 +191,14 @@ export const backupHistory = sqliteTable(
       .notNull()
       .references(() => organizations.id, { onDelete: "cascade" }),
     backupId: text("backup_id").notNull(),
-    kind: text("kind").notNull(), // "local-zip" | "r2-zip" | "restore-zip" | "legacy-json" | "drive-zip"
+    kind: text("kind").notNull(),
     fileName: text("file_name").notNull(),
     objectKey: text("object_key"),
     sizeBytes: integer("size_bytes").notNull().default(0),
     sha256: text("sha256").notNull().default(""),
     recordCount: integer("record_count").notNull().default(0),
     attachmentCount: integer("attachment_count").notNull().default(0),
-    schemaVersion: integer("schema_version").notNull().default(4),
+    schemaVersion: integer("schema_version").notNull().default(5),
     appVersion: text("app_version").notNull().default("3.0.0"),
     status: text("status", { enum: ["completed", "failed", "in_progress"] })
       .notNull()
@@ -159,13 +209,17 @@ export const backupHistory = sqliteTable(
     updatedAt: text("updated_at").notNull(),
   },
   (table) => [
-    index("backup_org_created_idx").on(table.orgId, table.createdAt),
     uniqueIndex("backup_org_backup_id_uq").on(table.orgId, table.backupId),
+    index("backup_org_created_idx").on(table.orgId, table.createdAt, table.id),
+    check("backup_size_chk", sql`${table.sizeBytes} >= 0`),
+    check("backup_record_count_chk", sql`${table.recordCount} >= 0`),
+    check("backup_attachment_count_chk", sql`${table.attachmentCount} >= 0`),
+    check("backup_status_chk", sql`${table.status} IN ('completed','failed','in_progress')`),
   ],
 );
 
 /**
- * Tracks idempotent, resumable imports from legacy Dexie IndexedDB / JSON backups.
+ * Tracks idempotent, resumable imports from legacy Dexie IndexedDB / JSON / ZIP backups.
  */
 export const migrationImports = sqliteTable(
   "migration_imports",
@@ -194,6 +248,7 @@ export const migrationImports = sqliteTable(
       table.legacyId,
     ),
     index("mig_org_batch_idx").on(table.orgId, table.batchId),
+    check("mig_status_chk", sql`${table.status} IN ('imported','skipped','failed')`),
   ],
 );
 

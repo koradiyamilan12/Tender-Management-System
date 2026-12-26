@@ -24,6 +24,7 @@ export function ReportsView() {
     approved: 0,
     pending: 0,
   });
+  const [truncated, setTruncated] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [department, setDepartment] = useState("");
@@ -42,6 +43,7 @@ export function ReportsView() {
         byDepartment: Array<{ department: string; count: number; value: number }>;
         departments: string[];
         statuses: string[];
+        truncated?: boolean;
       }>("/api/reports", {
         department: department || undefined,
         status: status || undefined,
@@ -53,6 +55,7 @@ export function ReportsView() {
       setByDepartment(res.byDepartment ?? []);
       setDepartments(res.departments ?? []);
       setStatuses(res.statuses ?? []);
+      setTruncated(Boolean(res.truncated));
       setPage(1);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load report data.");
@@ -146,8 +149,8 @@ export function ReportsView() {
       <div className="stat-grid tender-report-stats">
         <StatCard
           label="Matched Tenders"
-          value={report.length}
-          note="Matching your filters"
+          value={summary.matched}
+          note={truncated ? `Showing latest ${report.length} rows` : "Matching your filters"}
           icon={<Search size={28} />}
           tone="blue"
           loading={loading && tenders.length === 0}
@@ -211,8 +214,8 @@ export function ReportsView() {
               </tr>
             </thead>
             <tbody>
-              {visibleRows.map((row) => (
-                <tr key={row.Tender}>
+              {visibleRows.map((row, rowIdx) => (
+                <tr key={report[(safePage - 1) * PAGE_SIZE + rowIdx]?.id ?? `${row.Tender}-${rowIdx}`}>
                   {Object.values(row).map((value, index) => (
                     <td key={index}>{typeof value === "number" ? currency(value) : value}</td>
                   ))}

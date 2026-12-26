@@ -1,10 +1,10 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { documents } from "@/db/schema";
+import { auditLogs, documents, settings, tenders } from "@/db/schema";
 import { requirePermission } from "@/server/auth/guards";
 import { ApiError, createRequestId, jsonError, jsonOk } from "@/server/http";
 import { mapDocument } from "@/server/repositories/mappers";
-import { appendAuditLog } from "@/server/services/audit";
+import { buildAuditEntry } from "@/server/services/audit";
 import {
   buildSafeObjectKey,
   getDocumentsBucket,
@@ -31,13 +31,6 @@ export async function POST(request: Request) {
       throw new ApiError(400, "MISSING_FILE", "No file was included in the upload.");
     }
 
-    const maxBytes = await getMaxUploadBytes();
-    validateUploadMetadata({
-      fileName: fileEntry.name,
-      sizeBytes: fileEntry.size,
-      maxBytes,
-    });
-
     const rawCategory = String(formData.get("category") ?? "Other Documents");
     const category = (DOCUMENT_CATEGORIES.includes(rawCategory as DocumentCategory)
       ? rawCategory
@@ -45,29 +38,89 @@ export async function POST(request: Request) {
     const title = String(formData.get("title") ?? "").trim() || fileEntry.name;
     const description = String(formData.get("description") ?? "").trim();
     const tenderId = String(formData.get("tenderId") ?? "").trim() || null;
-    const source = String(formData.get("source") ?? "Upload") === "Generated" ? "Generated" : "Upload";
+    const source =
+      String(formData.get("source") ?? "Upload") === "Generated" ? "Generated" : "Upload";
     const clientLegacyId = String(formData.get("legacyId") ?? "").trim() || null;
 
+    // Pre-check global runtime size cap before buffering file into Workers memory
+    const envMaxBytes = await getMaxUploadBytes();
+    if (fileEntry.size > envMaxBytes) {
+      validateUploadMetadata({
+        fileName: fileEntry.name,
+        sizeBytes: fileEntry.size,
+        maxBytes: envMaxBytes,
+      });
+    }
+
+    const orgId = session.user.orgId;
+    const db = await getDb();
     const arrayBuffer = await fileEntry.arrayBuffer();
     const sha256 = await sha256ArrayBuffer(arrayBuffer);
 
-    const db = await getDb();
-    const duplicate = await db
-      .select({
-        id: documents.id,
-        documentId: documents.documentId,
-        fileName: documents.fileName,
-        title: documents.title,
-      })
-      .from(documents)
-      .where(
-        and(
-          eq(documents.orgId, session.user.orgId),
-          eq(documents.sha256, sha256),
-          isNull(documents.deletedAt),
-        ),
-      )
-      .get();
+    // Check duplicate SHA-256, validate tenderId org ownership, and fetch org upload settings in 1 batch.
+    const [duplicateRows, tenderRows, settingRows] = await db.batch([
+      db
+        .select({
+          id: documents.id,
+          documentId: documents.documentId,
+          fileName: documents.fileName,
+          title: documents.title,
+        })
+        .from(documents)
+        .where(
+          and(eq(documents.orgId, orgId), eq(documents.sha256, sha256), isNull(documents.deletedAt)),
+        )
+        .limit(1),
+      tenderId
+        ? db
+            .select({ id: tenders.id })
+            .from(tenders)
+            .where(and(eq(tenders.id, tenderId), eq(tenders.orgId, orgId), isNull(tenders.deletedAt)))
+            .limit(1)
+        : db.select({ id: tenders.id }).from(tenders).where(sql`0`),
+      db
+        .select({ valueJson: settings.valueJson })
+        .from(settings)
+        .where(and(eq(settings.orgId, orgId), eq(settings.key, "org_app_settings")))
+        .limit(1),
+    ]);
+
+    let orgMaxBytes = envMaxBytes;
+    let orgAllowedExtensions: string[] | undefined;
+    if (settingRows[0]?.valueJson) {
+      try {
+        const parsedSettings = JSON.parse(settingRows[0].valueJson) as {
+          maxUploadBytes?: unknown;
+          allowedExtensions?: unknown;
+        };
+        if (
+          typeof parsedSettings.maxUploadBytes === "number" &&
+          Number.isFinite(parsedSettings.maxUploadBytes) &&
+          parsedSettings.maxUploadBytes > 0
+        ) {
+          orgMaxBytes = Math.min(envMaxBytes, parsedSettings.maxUploadBytes);
+        }
+        if (Array.isArray(parsedSettings.allowedExtensions)) {
+          orgAllowedExtensions = parsedSettings.allowedExtensions.filter(
+            (e): e is string => typeof e === "string" && e.trim().length > 0,
+          );
+        }
+      } catch {
+        /* Fallback to runtime defaults */
+      }
+    }
+
+    validateUploadMetadata({
+      fileName: fileEntry.name,
+      sizeBytes: fileEntry.size,
+      maxBytes: orgMaxBytes,
+      allowedExtensions: orgAllowedExtensions,
+    });
+
+    if (tenderId && !tenderRows[0]) {
+      throw new ApiError(404, "TENDER_NOT_FOUND", "Linked tender does not exist or is inactive.");
+    }
+    const duplicate = duplicateRows[0] ?? null;
 
     const now = new Date().toISOString();
     const id = clientLegacyId || crypto.randomUUID();
@@ -76,16 +129,16 @@ export async function POST(request: Request) {
       `DOC-${Date.now().toString().slice(-8)}-${Math.random().toString(36).slice(2, 5).toUpperCase()}`;
 
     const objectKey = buildSafeObjectKey({
-      orgId: session.user.orgId,
+      orgId,
       documentId,
       fileName: fileEntry.name,
       prefix: "documents",
     });
 
-    // Step 1: Insert explicit "uploading" state in D1 so partial failures are traceable
+    // Step 1: Insert explicit "uploading" state in D1 before touching R2 (no transaction held across R2 I/O)
     await db.insert(documents).values({
       id,
-      orgId: session.user.orgId,
+      orgId,
       documentId,
       tenderId,
       title,
@@ -118,7 +171,7 @@ export async function POST(request: Request) {
           contentType: fileEntry.type || "application/octet-stream",
         },
         customMetadata: {
-          orgId: session.user.orgId,
+          orgId,
           documentId,
           sha256,
           uploadedBy: session.user.id,
@@ -128,20 +181,21 @@ export async function POST(request: Request) {
       const msg = r2Error instanceof Error ? r2Error.message : "R2 upload failed.";
       await db
         .update(documents)
-        .set({ uploadStatus: "failed", uploadError: msg.slice(0, 400), updatedAt: new Date().toISOString() })
-        .where(eq(documents.id, id));
-      throw new ApiError(502, "STORAGE_UPLOAD_FAILED", "File could not be saved to cloud storage. Retry the upload.");
+        .set({
+          uploadStatus: "failed",
+          uploadError: msg.slice(0, 400),
+          updatedAt: new Date().toISOString(),
+        })
+        .where(and(eq(documents.id, id), eq(documents.orgId, orgId)));
+      throw new ApiError(
+        502,
+        "STORAGE_UPLOAD_FAILED",
+        "File could not be saved to cloud storage. Retry the upload.",
+      );
     }
 
-    // Step 3: Mark D1 metadata ready
-    const saved = await db
-      .update(documents)
-      .set({ uploadStatus: "ready", uploadError: null, updatedAt: new Date().toISOString() })
-      .where(eq(documents.id, id))
-      .returning()
-      .get();
-
-    await appendAuditLog({
+    // Step 3: Atomically mark metadata "ready" and append audit log in 1 round-trip
+    const auditEntry = buildAuditEntry({
       actor: session.user,
       action: source === "Generated" ? "Document generated" : "Document uploaded",
       module: "Document Center",
@@ -150,10 +204,19 @@ export async function POST(request: Request) {
       requestId,
     });
 
+    const [savedRows] = await db.batch([
+      db
+        .update(documents)
+        .set({ uploadStatus: "ready", uploadError: null, updatedAt: new Date().toISOString() })
+        .where(and(eq(documents.id, id), eq(documents.orgId, orgId)))
+        .returning(),
+      db.insert(auditLogs).values(auditEntry),
+    ]);
+
     return jsonOk(
       {
-        item: mapDocument(saved),
-        duplicate: duplicate ?? null,
+        item: mapDocument(savedRows[0]),
+        duplicate,
       },
       { status: 201, requestId },
     );

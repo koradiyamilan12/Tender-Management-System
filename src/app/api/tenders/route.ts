@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, gte, isNull, like, lte, or, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { sites, supervisors, tenders } from "@/db/schema";
+import { auditLogs, sites, supervisors, tenders } from "@/db/schema";
 import { rupeesToPaise } from "@/lib/money";
 import { requirePermission } from "@/server/auth/guards";
 import { isSupervisorScoped } from "@/server/auth/permissions";
@@ -12,7 +12,8 @@ import {
   parseJsonBody,
 } from "@/server/http";
 import { mapTender } from "@/server/repositories/mappers";
-import { appendAuditLog } from "@/server/services/audit";
+import { buildPageMeta } from "@/server/repositories/pagination";
+import { buildAuditEntry } from "@/server/services/audit";
 import { paginationQuerySchema, tenderInputSchema } from "@/server/validation/schemas";
 
 export const dynamic = "force-dynamic";
@@ -92,6 +93,7 @@ export async function GET(request: Request) {
     })();
 
     const orderExpr = paging.sortDir === "asc" ? asc(sortColumn) : desc(sortColumn);
+    const idTieBreak = paging.sortDir === "asc" ? asc(tenders.id) : desc(tenders.id);
     const offset = (paging.page - 1) * paging.pageSize;
 
     const [rows, countRows, deptRows] = await db.batch([
@@ -99,31 +101,23 @@ export async function GET(request: Request) {
         .select()
         .from(tenders)
         .where(whereClause)
-        .orderBy(orderExpr, asc(tenders.id))
+        .orderBy(orderExpr, idTieBreak)
         .limit(paging.pageSize)
         .offset(offset),
-      db
-        .select({ count: sql<number>`count(*)` })
-        .from(tenders)
-        .where(whereClause),
+      db.select({ count: sql<number>`count(*)` }).from(tenders).where(whereClause),
       db
         .selectDistinct({ department: tenders.department })
         .from(tenders)
         .where(and(eq(tenders.orgId, session.user.orgId), isNull(tenders.deletedAt)))
         .orderBy(asc(tenders.department)),
     ]);
-    const countRow = countRows[0];
 
-    const total = Number(countRow?.count ?? 0);
-    const pageCount = Math.max(1, Math.ceil(total / paging.pageSize));
+    const meta = buildPageMeta(countRows[0]?.count, paging.page, paging.pageSize);
 
     return jsonOk(
       {
         items: rows.map(mapTender),
-        total,
-        page: Math.min(paging.page, pageCount),
-        pageSize: paging.pageSize,
-        pageCount,
+        ...meta,
         departments: deptRows.map((d) => d.department).filter(Boolean),
       },
       { requestId },
@@ -139,49 +133,72 @@ export async function POST(request: Request) {
     const session = await requirePermission(request, "tenders:write");
     const body = tenderInputSchema.parse(await parseJsonBody(request));
     const db = await getDb();
+    const orgId = session.user.orgId;
 
-    const duplicate = await db
-      .select({ id: tenders.id })
-      .from(tenders)
-      .where(
-        and(
-          eq(tenders.orgId, session.user.orgId),
-          eq(tenders.tenderId, body.tenderId),
-        ),
-      )
-      .get();
-    if (duplicate) {
-      throw new ApiError(409, "DUPLICATE_TENDER_ID", "A tender with this Tender ID already exists.");
+    // Fetch site and supervisor references in 1 D1 batch round-trip (only active records allowed)
+    const [siteRows, supervisorRows] = await db.batch([
+      body.siteId
+        ? db
+            .select({
+              id: sites.id,
+              name: sites.name,
+              address: sites.address,
+              city: sites.city,
+              state: sites.state,
+              pinCode: sites.pinCode,
+            })
+            .from(sites)
+            .where(and(eq(sites.id, body.siteId), eq(sites.orgId, orgId), isNull(sites.deletedAt)))
+        : db
+            .select({
+              id: sites.id,
+              name: sites.name,
+              address: sites.address,
+              city: sites.city,
+              state: sites.state,
+              pinCode: sites.pinCode,
+            })
+            .from(sites)
+            .where(and(eq(sites.name, body.siteName), eq(sites.orgId, orgId), isNull(sites.deletedAt)))
+            .limit(1),
+      body.supervisorId
+        ? db
+            .select({
+              id: supervisors.id,
+              name: supervisors.name,
+              mobile: supervisors.mobile,
+            })
+            .from(supervisors)
+            .where(
+              and(
+                eq(supervisors.id, body.supervisorId),
+                eq(supervisors.orgId, orgId),
+                isNull(supervisors.deletedAt),
+              ),
+            )
+        : db
+            .select({
+              id: supervisors.id,
+              name: supervisors.name,
+              mobile: supervisors.mobile,
+            })
+            .from(supervisors)
+            .where(sql`0`),
+    ]);
+
+    if (body.siteId && !siteRows[0]) {
+      throw new ApiError(400, "INVALID_SITE", "Selected site does not exist or is inactive.");
+    }
+    if (body.supervisorId && !supervisorRows[0]) {
+      throw new ApiError(
+        400,
+        "INVALID_SUPERVISOR",
+        "Selected supervisor does not exist or is inactive.",
+      );
     }
 
-    let siteRow = null;
-    if (body.siteId) {
-      siteRow = await db
-        .select()
-        .from(sites)
-        .where(and(eq(sites.id, body.siteId), eq(sites.orgId, session.user.orgId)))
-        .get();
-    } else {
-      siteRow = await db
-        .select()
-        .from(sites)
-        .where(and(eq(sites.name, body.siteName), eq(sites.orgId, session.user.orgId)))
-        .get();
-    }
-
-    let supervisorRow = null;
-    if (body.supervisorId) {
-      supervisorRow = await db
-        .select()
-        .from(supervisors)
-        .where(
-          and(
-            eq(supervisors.id, body.supervisorId),
-            eq(supervisors.orgId, session.user.orgId),
-          ),
-        )
-        .get();
-    }
+    const siteRow = siteRows[0] ?? null;
+    const supervisorRow = supervisorRows[0] ?? null;
 
     const now = new Date().toISOString();
     const id = crypto.randomUUID();
@@ -189,7 +206,7 @@ export async function POST(request: Request) {
 
     const record: typeof tenders.$inferInsert = {
       id,
-      orgId: session.user.orgId,
+      orgId,
       tenderId: body.tenderId,
       tenderNumber: body.tenderNumber || body.tenderId,
       name: body.name,
@@ -236,9 +253,7 @@ export async function POST(request: Request) {
       updatedBy: session.user.id,
     };
 
-    const created = await db.insert(tenders).values(record).returning().get();
-
-    await appendAuditLog({
+    const auditEntry = buildAuditEntry({
       actor: session.user,
       action: submit ? "Tender submitted" : "Tender draft created",
       module: "Tender Management",
@@ -247,7 +262,13 @@ export async function POST(request: Request) {
       requestId,
     });
 
-    return jsonOk({ item: mapTender(created) }, { status: 201, requestId });
+    // Atomic batch: tender insert (RETURNING) + audit log commit together in 1 round-trip
+    const [insertedRows] = await db.batch([
+      db.insert(tenders).values(record).returning(),
+      db.insert(auditLogs).values(auditEntry),
+    ]);
+
+    return jsonOk({ item: mapTender(insertedRows[0]) }, { status: 201, requestId });
   } catch (error) {
     return jsonError(error, requestId, "tenders_create_error");
   }

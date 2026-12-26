@@ -206,54 +206,81 @@ export const paymentVerifySchema = z.object({
   expectedRevision: z.number().int().positive().optional(),
 });
 
-export const agreementInputSchema = z.object({
-  agreementId: z.string().trim().min(1).max(80),
-  tenderId: z.string().trim().min(1),
-  agreementNumber: z.string().trim().min(1).max(120),
-  agreementDate: z.string().min(1).max(20),
-  securityDeposit: z.number().finite().min(0),
-  startDate: z.string().min(1).max(20),
-  endDate: z.string().min(1).max(20),
-  contractorName: z.string().trim().min(1).max(200),
-  approvalStatus: recordStatusSchema.default("Pending"),
-  remarks: z.string().max(2000).optional().default(""),
-  documentId: z.string().optional().nullable(),
-  expectedRevision: z.number().int().positive().optional(),
-});
+export const agreementInputSchema = z
+  .object({
+    agreementId: z.string().trim().min(1).max(80),
+    tenderId: z.string().trim().min(1),
+    agreementNumber: z.string().trim().min(1).max(120),
+    agreementDate: z.string().min(1).max(20),
+    securityDeposit: z.number().finite().min(0),
+    startDate: z.string().min(1).max(20),
+    endDate: z.string().min(1).max(20),
+    contractorName: z.string().trim().min(1).max(200),
+    approvalStatus: recordStatusSchema.default("Pending"),
+    remarks: z.string().max(2000).optional().default(""),
+    documentId: z.string().optional().nullable(),
+    expectedRevision: z.number().int().positive().optional(),
+  })
+  .refine((v) => !v.startDate || !v.endDate || v.endDate >= v.startDate, {
+    message: "End date must be on or after start date",
+    path: ["endDate"],
+  });
 
-export const workOrderInputSchema = z.object({
-  workOrderId: z.string().trim().min(1).max(80),
-  workOrderNumber: z.string().trim().min(1).max(120),
-  tenderId: z.string().trim().min(1),
-  contractorName: z.string().trim().min(1).max(200),
-  orderDate: z.string().min(1).max(20),
-  startDate: z.string().min(1).max(20),
-  expectedCompletionDate: z.string().min(1).max(20),
-  amount: z.number().finite().min(0),
-  description: z.string().trim().min(1).max(4000),
-  supervisorName: z.string().trim().min(1).max(160),
-  status: recordStatusSchema.default("Not Started"),
-  remarks: z.string().max(2000).optional().default(""),
-  documentId: z.string().optional().nullable(),
-  expectedRevision: z.number().int().positive().optional(),
-});
+export const workOrderInputSchema = z
+  .object({
+    workOrderId: z.string().trim().min(1).max(80),
+    workOrderNumber: z.string().trim().min(1).max(120),
+    tenderId: z.string().trim().min(1),
+    contractorName: z.string().trim().min(1).max(200),
+    orderDate: z.string().min(1).max(20),
+    startDate: z.string().min(1).max(20),
+    expectedCompletionDate: z.string().min(1).max(20),
+    amount: z.number().finite().min(0),
+    description: z.string().trim().min(1).max(4000),
+    supervisorName: z.string().trim().min(1).max(160),
+    status: recordStatusSchema.default("Not Started"),
+    remarks: z.string().max(2000).optional().default(""),
+    documentId: z.string().optional().nullable(),
+    expectedRevision: z.number().int().positive().optional(),
+  })
+  .refine(
+    (v) =>
+      !v.startDate ||
+      !v.expectedCompletionDate ||
+      v.expectedCompletionDate >= v.startDate,
+    {
+      message: "Expected completion date must be on or after start date",
+      path: ["expectedCompletionDate"],
+    },
+  );
 
-export const workCompletionInputSchema = z.object({
-  completionId: z.string().trim().min(1).max(80),
-  tenderId: z.string().trim().min(1),
-  workOrderId: z.string().trim().min(1).max(120),
-  workStartDate: z.string().min(1).max(20),
-  actualCompletionDate: z.string().min(1).max(20),
-  approvedAmount: z.number().finite().min(0),
-  description: z.string().trim().min(1).max(4000),
-  inspectionDate: z.string().min(1).max(20),
-  inspectionStatus: recordStatusSchema.default("Pending"),
-  certificateNumber: z.string().trim().min(1).max(120),
-  certificateDate: z.string().min(1).max(20),
-  status: recordStatusSchema.default("Under Review"),
-  remarks: z.string().max(2000).optional().default(""),
-  expectedRevision: z.number().int().positive().optional(),
-});
+export const workCompletionInputSchema = z
+  .object({
+    completionId: z.string().trim().min(1).max(80),
+    tenderId: z.string().trim().min(1),
+    workOrderId: z.string().trim().min(1).max(120),
+    workStartDate: z.string().min(1).max(20),
+    actualCompletionDate: z.string().min(1).max(20),
+    approvedAmount: z.number().finite().min(0),
+    description: z.string().trim().min(1).max(4000),
+    inspectionDate: z.string().min(1).max(20),
+    inspectionStatus: recordStatusSchema.default("Pending"),
+    certificateNumber: z.string().trim().min(1).max(120),
+    certificateDate: z.string().min(1).max(20),
+    status: recordStatusSchema.default("Under Review"),
+    remarks: z.string().max(2000).optional().default(""),
+    expectedRevision: z.number().int().positive().optional(),
+  })
+  .refine(
+    (v) =>
+      !v.workStartDate ||
+      !v.actualCompletionDate ||
+      v.actualCompletionDate >= v.workStartDate,
+    {
+      message: "Actual completion date must be on or after work start date",
+      path: ["actualCompletionDate"],
+    },
+  );
 
 export const siteInputSchema = z.object({
   siteId: z.string().trim().min(1).max(80),
@@ -300,9 +327,35 @@ export const dailyUpdateInputSchema = z.object({
   expectedRevision: z.number().int().positive().optional(),
 });
 
+const DANGEROUS_DOC_EXTENSIONS = new Set([
+  "html",
+  "htm",
+  "svg",
+  "js",
+  "mjs",
+  "cjs",
+  "php",
+  "exe",
+  "sh",
+  "bat",
+  "cmd",
+]);
+
 export const documentRenameSchema = z.object({
   title: z.string().trim().min(1, "Title is required").max(240),
-  fileName: z.string().trim().min(1, "File name is required").max(200),
+  fileName: z
+    .string()
+    .trim()
+    .min(1, "File name is required")
+    .max(200)
+    .refine(
+      (name) => {
+        const parts = name.toLowerCase().split(".");
+        if (parts.length <= 1) return true;
+        return !DANGEROUS_DOC_EXTENSIONS.has(parts.pop() ?? "");
+      },
+      { message: "This file extension is not permitted for document names." },
+    ),
   description: z.string().max(2000).optional(),
   category: documentCategorySchema.optional(),
 });

@@ -41,16 +41,25 @@ export async function POST(request: Request) {
     await assertLoginAllowed(email, ip);
 
     const db = await getDb();
-    const user = await db
+    const matchingUsers = await db
       .select()
       .from(users)
-      .where(and(eq(users.email, email)))
-      .get();
+      .where(and(eq(users.email, email), eq(users.isActive, true)))
+      .limit(2)
+      .all();
 
-    if (!user || !user.isActive) {
+    if (matchingUsers.length === 0) {
       await recordLoginFailure(email, ip);
       throw new ApiError(401, "INVALID_CREDENTIALS", "Invalid email or password.");
     }
+    if (matchingUsers.length > 1) {
+      throw new ApiError(
+        409,
+        "AMBIGUOUS_ACCOUNT",
+        "Multiple organizations match this email. Contact your administrator.",
+      );
+    }
+    const user = matchingUsers[0];
 
     const valid = await verifyPassword(parsed.password, user.passwordHash);
     if (!valid) {

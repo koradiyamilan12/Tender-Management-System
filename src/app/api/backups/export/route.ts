@@ -16,8 +16,19 @@ import {
   workCompletions,
   workOrders,
 } from "@/db/schema";
+import { APP_VERSION, CURRENT_SCHEMA_VERSION } from "@/lib/app-info";
+import { sha256Hex } from "@/server/auth/password";
 import { requirePermission } from "@/server/auth/guards";
 import { createRequestId, jsonError, jsonOk } from "@/server/http";
+import {
+  selectAgreementsWithTender,
+  selectBankGuaranteesWithTender,
+  selectDailyUpdatesWithRefs,
+  selectPaymentsWithTender,
+  selectSupervisorsWithSite,
+  selectWorkCompletionsWithTender,
+  selectWorkOrdersWithTender,
+} from "@/server/repositories/joined-queries";
 import {
   mapAgreement,
   mapApproval,
@@ -33,7 +44,6 @@ import {
   mapWorkCompletion,
   mapWorkOrder,
 } from "@/server/repositories/mappers";
-import { sha256Hex } from "@/server/auth/password";
 
 export const dynamic = "force-dynamic";
 
@@ -60,15 +70,29 @@ export async function GET(request: Request) {
       logRows,
     ] = await db.batch([
       db.select().from(sites).where(and(eq(sites.orgId, orgId), isNull(sites.deletedAt))),
-      db.select().from(supervisors).where(and(eq(supervisors.orgId, orgId), isNull(supervisors.deletedAt))),
+      selectSupervisorsWithSite(db).where(
+        and(eq(supervisors.orgId, orgId), isNull(supervisors.deletedAt)),
+      ),
       db.select().from(tenders).where(and(eq(tenders.orgId, orgId), isNull(tenders.deletedAt))),
-      db.select().from(bankGuarantees).where(and(eq(bankGuarantees.orgId, orgId), isNull(bankGuarantees.deletedAt))),
+      selectBankGuaranteesWithTender(db).where(
+        and(eq(bankGuarantees.orgId, orgId), isNull(bankGuarantees.deletedAt)),
+      ),
       db.select().from(approvals).where(eq(approvals.orgId, orgId)),
-      db.select().from(payments).where(and(eq(payments.orgId, orgId), isNull(payments.deletedAt))),
-      db.select().from(sdAgreements).where(and(eq(sdAgreements.orgId, orgId), isNull(sdAgreements.deletedAt))),
-      db.select().from(workOrders).where(and(eq(workOrders.orgId, orgId), isNull(workOrders.deletedAt))),
-      db.select().from(workCompletions).where(and(eq(workCompletions.orgId, orgId), isNull(workCompletions.deletedAt))),
-      db.select().from(dailyUpdates).where(and(eq(dailyUpdates.orgId, orgId), isNull(dailyUpdates.deletedAt))),
+      selectPaymentsWithTender(db).where(
+        and(eq(payments.orgId, orgId), isNull(payments.deletedAt)),
+      ),
+      selectAgreementsWithTender(db).where(
+        and(eq(sdAgreements.orgId, orgId), isNull(sdAgreements.deletedAt)),
+      ),
+      selectWorkOrdersWithTender(db).where(
+        and(eq(workOrders.orgId, orgId), isNull(workOrders.deletedAt)),
+      ),
+      selectWorkCompletionsWithTender(db).where(
+        and(eq(workCompletions.orgId, orgId), isNull(workCompletions.deletedAt)),
+      ),
+      selectDailyUpdatesWithRefs(db).where(
+        and(eq(dailyUpdates.orgId, orgId), isNull(dailyUpdates.deletedAt)),
+      ),
       db.select().from(documents).where(and(eq(documents.orgId, orgId), isNull(documents.deletedAt))),
       db.select().from(notifications).where(eq(notifications.orgId, orgId)),
       db.select().from(auditLogs).where(eq(auditLogs.orgId, orgId)),
@@ -76,15 +100,33 @@ export async function GET(request: Request) {
 
     const collections = {
       tenders: tenderRows.map(mapTender),
-      bankGuarantees: bgRows.map(mapBankGuarantee),
+      bankGuarantees: bgRows.map((r) => mapBankGuarantee(r.row, { tenderName: r.tenderName })),
       approvals: appRows.map(mapApproval),
-      payments: payRows.map(mapPayment),
-      agreements: agrRows.map(mapAgreement),
-      workOrders: woRows.map(mapWorkOrder),
-      completions: wcRows.map(mapWorkCompletion),
+      payments: payRows.map((r) => mapPayment(r.row, { tenderName: r.tenderName })),
+      agreements: agrRows.map((r) =>
+        mapAgreement(r.row, { tenderName: r.tenderName, department: r.department }),
+      ),
+      workOrders: woRows.map((r) =>
+        mapWorkOrder(r.row, {
+          tenderName: r.tenderName,
+          department: r.department,
+          siteName: r.siteName,
+        }),
+      ),
+      completions: wcRows.map((r) =>
+        mapWorkCompletion(r.row, { siteName: r.siteName, supervisorName: r.supervisorName }),
+      ),
       sites: siteRows.map(mapSite),
-      supervisors: supRows.map(mapSupervisor),
-      dailyUpdates: duRows.map(mapDailyUpdate),
+      supervisors: supRows.map((r) =>
+        mapSupervisor(r.row, { assignedSiteName: r.assignedSiteName }),
+      ),
+      dailyUpdates: duRows.map((r) =>
+        mapDailyUpdate(r.row, {
+          supervisorName: r.supervisorName,
+          siteName: r.siteName,
+          workOrderNumber: r.workOrderNumber,
+        }),
+      ),
       documents: docRows.map(mapDocument),
       notifications: notifRows.map(mapNotification),
       auditLogs: logRows.map(mapAuditLog),
@@ -113,8 +155,8 @@ export async function GET(request: Request) {
       sha256: "",
       recordCount: totalRecords,
       attachmentCount: docRows.filter((d) => d.objectKey && d.uploadStatus === "ready").length,
-      schemaVersion: 4,
-      appVersion: "3.0.0",
+      schemaVersion: CURRENT_SCHEMA_VERSION,
+      appVersion: APP_VERSION,
       status: "completed",
       notes: "Database snapshot exported for verified ZIP archive.",
       createdBy: session.user.id,
@@ -127,8 +169,8 @@ export async function GET(request: Request) {
         backupId,
         orgId,
         exportedAt: now,
-        schemaVersion: 4,
-        appVersion: "3.0.0",
+        schemaVersion: CURRENT_SCHEMA_VERSION,
+        appVersion: APP_VERSION,
         collectionChecksums,
         collections,
       },

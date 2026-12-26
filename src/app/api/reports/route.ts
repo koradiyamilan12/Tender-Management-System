@@ -42,7 +42,7 @@ export async function GET(request: Request) {
         })
         .from(tenders)
         .where(whereClause)
-        .orderBy(desc(tenders.applicationDate))
+        .orderBy(desc(tenders.applicationDate), desc(tenders.id))
         .limit(MAX_REPORT_ROWS),
       db
         .select({
