@@ -346,7 +346,7 @@ export function BankGuaranteesView() {
           />
         </div>
         {error && (
-          <div className="mb-4 rounded-[12px] border border-[var(--border)] bg-[var(--card)]">
+          <div className="raised-box mb-4 rounded-[12px] border border-[var(--border)] bg-[var(--card)]">
             <ErrorState title="Could not load bank guarantees" message={error} onRetry={reload} />
           </div>
         )}

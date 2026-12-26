@@ -34,7 +34,7 @@ export function WorkflowStepper({
   };
 
   return (
-    <div className="rounded-[16px] border border-[var(--border)] bg-[var(--card)] p-5 shadow-[var(--shadow-xs)] sm:p-6">
+    <div className="raised-box rounded-[16px] border border-[var(--border)] bg-[var(--card)] p-5 shadow-[var(--shadow-xs)] sm:p-6">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="m-0 text-[17px] font-semibold text-[var(--foreground)]">
@@ -46,7 +46,7 @@ export function WorkflowStepper({
           </p>
         </div>
         {missingReason && status !== "Completed" && currentStage !== "Closed" && (
-          <div className="inline-flex items-center gap-2 rounded-[8px] border border-[var(--warning-border)] bg-[var(--warning-soft)] px-3 py-2 text-[14.5px] font-medium text-[var(--warning-fg)]">
+          <div className="raised-box raised-box-warning inline-flex items-center gap-2 rounded-[8px] border border-[var(--warning-border)] bg-[var(--warning-soft)] px-3 py-2 text-[14.5px] font-medium text-[var(--warning-fg)]">
             <AlertCircle size={18} className="shrink-0" />
             <span>{missingReason}</span>
           </div>

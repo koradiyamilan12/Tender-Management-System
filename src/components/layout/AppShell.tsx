@@ -400,7 +400,7 @@ function SidebarContent({
                                 ? "justify-center px-0"
                                 : "gap-3 px-3",
                               active
-                                ? "border-[var(--sidebar-active-border)] bg-[var(--sidebar-active)] font-medium text-[var(--sidebar-active-fg)]"
+                                ? "sidebar-nav-active border-[var(--sidebar-active-border)] bg-[var(--sidebar-active)] font-medium text-[var(--sidebar-active-fg)]"
                                 : "border-transparent font-medium text-[var(--sidebar-foreground)] hover:bg-[var(--sidebar-hover)] hover:text-[var(--foreground)]",
                             )}
                           >
@@ -621,7 +621,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 setCmdMounted(true);
                 setCmdOpen(true);
               }}
-              className="flex h-[44px] items-center gap-2.5 rounded-[10px] border border-[var(--border-strong)] bg-[var(--input-background)] px-3.5 text-[15px] text-[var(--muted-foreground)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--foreground)] sm:w-[250px] lg:w-[280px]"
+              className="raised-search-trigger flex h-[44px] items-center gap-2.5 rounded-[10px] border border-[var(--border-strong)] bg-[var(--input-background)] px-3.5 text-[15px] text-[var(--muted-foreground)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--foreground)] sm:w-[250px] lg:w-[280px]"
               aria-label="Search pages, actions, or tenders"
               title="Search or run a command (Ctrl/⌘ K)"
             >
@@ -637,7 +637,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             {/* Theme Switcher (Light / Dark / System) */}
             <button
               type="button"
-              className="icon-btn"
+              className="icon-btn raised-icon-btn"
               onClick={() => {
                 const next = resolvedTheme === "dark" ? "light" : "dark";
                 setTheme(next);
@@ -652,7 +652,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             {/* Notifications */}
             <button
               type="button"
-              className="icon-btn relative"
+              className="icon-btn raised-icon-btn relative"
               onClick={() => router.push("/notifications")}
               aria-label={unread > 0 ? `Open notifications (${unread} unread)` : "Open notifications"}
               title="Notifications"
@@ -671,7 +671,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <button
                   type="button"
                   aria-label="Open user profile menu"
-                  className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[10px] border border-[var(--border)] bg-[var(--card)] p-1 transition-colors hover:bg-[var(--surface-hover)]"
+                  className="raised-icon-btn flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[10px] border border-[var(--border)] bg-[var(--card)] p-1 transition-colors hover:bg-[var(--surface-hover)]"
                 >
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] bg-[var(--primary-soft)] text-[15px] font-semibold text-[var(--primary-text)]">
                     {user

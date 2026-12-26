@@ -190,7 +190,7 @@ export function UsersManagementView() {
         subtitle={`${users.length} account${users.length === 1 ? "" : "s"} in this organization`}
       >
         {error && (
-          <div className="mb-4 rounded-[12px] border border-[var(--border)] bg-[var(--card)]">
+          <div className="raised-box mb-4 rounded-[12px] border border-[var(--border)] bg-[var(--card)]">
             <ErrorState title="Could not load user accounts" message={error} onRetry={() => void load()} />
           </div>
         )}
@@ -263,19 +263,19 @@ export function UsersManagementView() {
 
       <Panel title="What Each Role Can Do" className="mt-5">
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3 text-[15.5px]">
-          <div className="rounded-[12px] border border-[var(--border)] bg-[var(--surface-elevated)] p-5">
+          <div className="raised-box rounded-[12px] border border-[var(--border)] bg-[var(--surface-elevated)] p-5">
             <strong className="block text-[16px] text-[var(--foreground)]">Administrator</strong>
             <p className="muted m-0 mt-1.5 leading-relaxed">
               Full access: manage all records, approve workflow stages, verify payments, view activity history, create backups, and manage users.
             </p>
           </div>
-          <div className="rounded-[12px] border border-[var(--border)] bg-[var(--surface-elevated)] p-5">
+          <div className="raised-box rounded-[12px] border border-[var(--border)] bg-[var(--surface-elevated)] p-5">
             <strong className="block text-[16px] text-[var(--foreground)]">Supervisor</strong>
             <p className="muted m-0 mt-1.5 leading-relaxed">
               View tenders, submit daily site reports, update assigned work orders and completions, and upload site documents. Cannot approve stages or delete records.
             </p>
           </div>
-          <div className="rounded-[12px] border border-[var(--border)] bg-[var(--surface-elevated)] p-5">
+          <div className="raised-box rounded-[12px] border border-[var(--border)] bg-[var(--surface-elevated)] p-5">
             <strong className="block text-[16px] text-[var(--foreground)]">Viewer</strong>
             <p className="muted m-0 mt-1.5 leading-relaxed">
               Read-only access to tenders, reports, the calendar, payments, and documents. Cannot create or change anything.

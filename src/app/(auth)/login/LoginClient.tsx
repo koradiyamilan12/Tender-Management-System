@@ -118,7 +118,7 @@ export function LoginClient() {
             orders, and track daily site progress — all in one secure workspace.
           </p>
           <div className="mt-8 grid grid-cols-3 gap-3.5">
-            <div className="rounded-[12px] border border-[#2A2A2A] bg-[#111111] p-4">
+            <div className="raised-box raised-box-dark rounded-[12px] border border-[#2A2A2A] bg-[#111111] p-4">
               <ClipboardCheck size={24} className="text-[#60A5FA]" />
               <strong className="mt-2.5 block text-[15.5px] font-semibold text-[#FAFAFA]">
                 9-Step Workflow
@@ -127,7 +127,7 @@ export function LoginClient() {
                 Clear approval steps
               </span>
             </div>
-            <div className="rounded-[12px] border border-[#2A2A2A] bg-[#111111] p-4">
+            <div className="raised-box raised-box-dark rounded-[12px] border border-[#2A2A2A] bg-[#111111] p-4">
               <HardHat size={24} className="text-[#4ADE80]" />
               <strong className="mt-2.5 block text-[15.5px] font-semibold text-[#FAFAFA]">
                 Site Tracking
@@ -136,7 +136,7 @@ export function LoginClient() {
                 Daily progress reports
               </span>
             </div>
-            <div className="rounded-[12px] border border-[#2A2A2A] bg-[#111111] p-4">
+            <div className="raised-box raised-box-dark rounded-[12px] border border-[#2A2A2A] bg-[#111111] p-4">
               <CheckCircle2 size={24} className="text-[#C4B5FD]" />
               <strong className="mt-2.5 block text-[15.5px] font-semibold text-[#FAFAFA]">
                 Secure Storage
@@ -155,7 +155,7 @@ export function LoginClient() {
 
       {/* Right Sign-in Form */}
       <main className="flex items-center justify-center p-5 sm:p-10">
-        <div className="w-full max-w-[460px] rounded-[20px] border border-[var(--border)] bg-[var(--card)] p-7 shadow-[var(--shadow-md)] sm:p-9">
+        <div className="raised-box w-full max-w-[460px] rounded-[20px] border border-[var(--border)] bg-[var(--card)] p-7 shadow-[var(--shadow-md)] sm:p-9">
           <div className="mb-6 flex items-center gap-3 lg:hidden">
             <span className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-[var(--primary)] text-white">
               <Building2 size={22} />
@@ -185,7 +185,7 @@ export function LoginClient() {
           {serverError && (
             <div
               role="alert"
-              className="mt-5 rounded-[10px] border border-[var(--danger-border)] bg-[var(--danger-soft)] px-3.5 py-2.5 text-[15.5px] font-medium text-[var(--danger-fg)]"
+              className="raised-box raised-box-danger mt-5 rounded-[10px] border border-[var(--danger-border)] bg-[var(--danger-soft)] px-3.5 py-2.5 text-[15.5px] font-medium text-[var(--danger-fg)]"
             >
               {serverError}
             </div>
@@ -270,7 +270,7 @@ export function LoginClient() {
           </FormProvider>
 
           {demoMode && (
-            <div className="mt-6 rounded-[10px] border border-[var(--border)] bg-[var(--muted)] p-4 text-[14.5px] text-[var(--muted-foreground)]">
+            <div className="raised-box mt-6 rounded-[10px] border border-[var(--border)] bg-[var(--muted)] p-4 text-[14.5px] text-[var(--muted-foreground)]">
               <strong className="block text-[var(--foreground)]">Demo Mode Active</strong>
               <span className="mt-1 block">
                 This is a demonstration environment. Use the demo account provided

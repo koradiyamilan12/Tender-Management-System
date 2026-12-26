@@ -60,7 +60,7 @@ export function PwaStatusBanner() {
           {showUpdateBanner && (
             <div
               role="status"
-              className="pointer-events-auto flex items-center gap-2.5 rounded-[12px] border border-[var(--info-border)] bg-[var(--card)] p-3 shadow-[var(--shadow-md)]"
+              className="raised-box raised-box-info pointer-events-auto flex items-center gap-2.5 rounded-[12px] border border-[var(--info-border)] bg-[var(--card)] p-3 shadow-[var(--shadow-md)]"
             >
               {hasUnsaved ? (
                 <AlertTriangle size={18} className="shrink-0 text-[var(--warning-fg)]" />
@@ -86,7 +86,7 @@ export function PwaStatusBanner() {
             <div
               role="region"
               aria-label="Install TenderFlow app"
-              className="pointer-events-auto flex items-center gap-2.5 rounded-[12px] border border-[var(--border)] bg-[var(--card)] p-3 shadow-[var(--shadow-md)]"
+              className="raised-box pointer-events-auto flex items-center gap-2.5 rounded-[12px] border border-[var(--border)] bg-[var(--card)] p-3 shadow-[var(--shadow-md)]"
             >
               <Download size={18} className="shrink-0 text-[var(--primary-text)]" />
               <span className="min-w-0 flex-1 truncate text-[15px] font-medium text-[var(--foreground)]">

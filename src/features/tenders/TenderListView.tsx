@@ -468,7 +468,7 @@ export function TenderListView() {
         )}
 
         {error && (
-          <div className="mb-4 rounded-[12px] border border-[var(--border)] bg-[var(--card)]">
+          <div className="raised-box mb-4 rounded-[12px] border border-[var(--border)] bg-[var(--card)]">
             <ErrorState
               title="Could not load tenders"
               message={error}
@@ -479,7 +479,7 @@ export function TenderListView() {
 
         {/* Bulk actions bar */}
         {selectedRows.length > 0 && (
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[var(--primary-border)] bg-[var(--primary-soft)] px-4 py-3 text-[15.5px]">
+          <div className="raised-box raised-box-primary mb-4 flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[var(--primary-border)] bg-[var(--primary-soft)] px-4 py-3 text-[15.5px]">
             <span className="font-semibold text-[var(--info-fg)]">
               {selectedRows.length} tender{selectedRows.length === 1 ? "" : "s"} selected
             </span>
@@ -513,7 +513,7 @@ export function TenderListView() {
         )}
 
         {columnMenu && (
-          <div className="mb-4 flex flex-wrap items-center gap-4 rounded-[10px] border border-[var(--border)] bg-[var(--muted)] px-4 py-3 text-[15.5px]">
+          <div className="raised-box mb-4 flex flex-wrap items-center gap-4 rounded-[10px] border border-[var(--border)] bg-[var(--muted)] px-4 py-3 text-[15.5px]">
             <span className="font-semibold text-[var(--foreground)]">Visible columns:</span>
             {table
               .getAllLeafColumns()
@@ -542,7 +542,7 @@ export function TenderListView() {
                 return (
                   <article
                     key={item.id}
-                    className="rounded-[12px] border border-[var(--border)] bg-[var(--background)] p-4 space-y-3"
+                    className="raised-box rounded-[12px] border border-[var(--border)] bg-[var(--background)] p-4 space-y-3"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">

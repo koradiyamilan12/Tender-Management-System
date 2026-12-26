@@ -56,7 +56,7 @@ export function InstallPromptDialog() {
       ) : (
         <div className="space-y-4">
           {installEvent && (
-            <div className="rounded-[12px] border border-[var(--primary-border)] bg-[var(--primary-soft)] p-4">
+            <div className="raised-box raised-box-primary rounded-[12px] border border-[var(--primary-border)] bg-[var(--primary-soft)] p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <strong className="block text-[15px] text-[var(--foreground)]">
@@ -76,9 +76,9 @@ export function InstallPromptDialog() {
           <div className="grid gap-3">
             {/* iOS Safari */}
             <div
-              className={`rounded-[12px] border p-4 ${
+              className={`raised-box rounded-[12px] border p-4 ${
                 platform === "ios-safari" || platform === "ios-other"
-                  ? "border-[var(--primary-border)] bg-[var(--primary-soft)]"
+                  ? "raised-box-primary border-[var(--primary-border)] bg-[var(--primary-soft)]"
                   : "border-[var(--border)] bg-[var(--surface-elevated)]"
               }`}
             >
@@ -106,9 +106,9 @@ export function InstallPromptDialog() {
 
             {/* Android Chrome */}
             <div
-              className={`rounded-[12px] border p-4 ${
+              className={`raised-box rounded-[12px] border p-4 ${
                 platform === "android-chrome"
-                  ? "border-[var(--primary-border)] bg-[var(--primary-soft)]"
+                  ? "raised-box-primary border-[var(--primary-border)] bg-[var(--primary-soft)]"
                   : "border-[var(--border)] bg-[var(--surface-elevated)]"
               }`}
             >
@@ -134,9 +134,9 @@ export function InstallPromptDialog() {
 
             {/* Desktop Chrome / Edge */}
             <div
-              className={`rounded-[12px] border p-4 ${
+              className={`raised-box rounded-[12px] border p-4 ${
                 platform === "desktop-chrome-edge"
-                  ? "border-[var(--primary-border)] bg-[var(--primary-soft)]"
+                  ? "raised-box-primary border-[var(--primary-border)] bg-[var(--primary-soft)]"
                   : "border-[var(--border)] bg-[var(--surface-elevated)]"
               }`}
             >
@@ -158,7 +158,7 @@ export function InstallPromptDialog() {
 
             {/* Firefox fallback */}
             {platform === "firefox" && (
-              <div className="rounded-[12px] border border-[var(--border)] bg-[var(--surface-elevated)] p-4">
+              <div className="raised-box rounded-[12px] border border-[var(--border)] bg-[var(--surface-elevated)] p-4">
                 <div className="flex items-center gap-2 font-semibold text-[var(--foreground)]">
                   <Globe size={18} className="text-[var(--warning)]" />
                   Mozilla Firefox
@@ -172,7 +172,7 @@ export function InstallPromptDialog() {
             )}
           </div>
 
-          <div className="rounded-[10px] border border-[var(--border)] bg-[var(--muted)] px-3.5 py-2.5 text-[14px] text-[var(--muted-foreground)]">
+          <div className="raised-box rounded-[10px] border border-[var(--border)] bg-[var(--muted)] px-3.5 py-2.5 text-[14px] text-[var(--muted-foreground)]">
             <strong>Installable app benefits:</strong> instant launch and a full-screen standalone layout.
           </div>
         </div>

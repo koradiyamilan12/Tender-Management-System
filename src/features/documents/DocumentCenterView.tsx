@@ -405,7 +405,7 @@ export function DocumentCenterView() {
             />
           </div>
           {error && (
-            <div className="mb-4 rounded-[12px] border border-[var(--border)] bg-[var(--card)]">
+            <div className="raised-box mb-4 rounded-[12px] border border-[var(--border)] bg-[var(--card)]">
               <ErrorState title="Could not load documents" message={error} onRetry={() => void reload()} />
             </div>
           )}
@@ -418,7 +418,7 @@ export function DocumentCenterView() {
               {visibleDocuments.map((item) => (
                 <article
                   key={item.id}
-                  className="rounded-[12px] border border-[var(--border)] bg-[var(--background)] p-4 space-y-3"
+                  className="raised-box rounded-[12px] border border-[var(--border)] bg-[var(--background)] p-4 space-y-3"
                 >
                   <div className="flex items-start gap-3">
                     <span className="mt-0.5">{fileIconFor(item)}</span>

@@ -88,6 +88,7 @@ export function DashboardView({
           <>
             <IconButton
               label="Refresh dashboard"
+              className="raised-icon-btn"
               loading={loading}
               onClick={reload}
             >
@@ -162,7 +163,7 @@ export function DashboardView({
           }
         >
           {summary.overdue > 0 ? (
-            <div className="flex items-start gap-3 rounded-[12px] border border-[var(--danger-border)] bg-[var(--danger-soft)] p-3.5">
+            <div className="raised-box raised-box-danger flex items-start gap-3 rounded-[12px] border border-[var(--danger-border)] bg-[var(--danger-soft)] p-3.5">
               <AlertTriangle size={20} className="mt-0.5 shrink-0 text-[var(--danger-fg)]" />
               <div className="min-w-0">
                 <strong className="block text-[15px] font-semibold text-[var(--danger-fg)] tabular-nums">
@@ -174,7 +175,7 @@ export function DashboardView({
               </div>
             </div>
           ) : (
-            <div className="flex items-start gap-3 rounded-[12px] border border-[var(--success-border)] bg-[var(--success-soft)] p-3.5">
+            <div className="raised-box raised-box-success flex items-start gap-3 rounded-[12px] border border-[var(--success-border)] bg-[var(--success-soft)] p-3.5">
               <CheckCircle2 size={20} className="mt-0.5 shrink-0 text-[var(--success-fg)]" />
               <div className="min-w-0">
                 <strong className="block text-[15px] font-semibold text-[var(--success-fg)]">
@@ -246,19 +247,19 @@ export function DashboardView({
               tone={workPct >= 70 ? "success" : "default"}
             />
             <div className="grid grid-cols-3 gap-2.5 pt-1 text-center">
-              <div className="rounded-[10px] border border-[var(--border)] bg-[var(--surface-elevated)] py-2.5">
+              <div className="raised-box rounded-[10px] border border-[var(--border)] bg-[var(--surface-elevated)] py-2.5">
                 <strong className="block text-[18px] font-bold tabular-nums text-[var(--foreground)]">
                   {summary.workProgress.notStarted}
                 </strong>
                 <span className="text-[13.5px] text-[var(--muted-foreground)]">Not Started</span>
               </div>
-              <div className="rounded-[10px] border border-[var(--info-border)] bg-[var(--info-soft)] py-2.5">
+              <div className="raised-box raised-box-info rounded-[10px] border border-[var(--info-border)] bg-[var(--info-soft)] py-2.5">
                 <strong className="block text-[18px] font-bold tabular-nums text-[var(--info-fg)]">
                   {summary.workProgress.inProgress}
                 </strong>
                 <span className="text-[13.5px] text-[var(--info-fg)]">In Progress</span>
               </div>
-              <div className="rounded-[10px] border border-[var(--success-border)] bg-[var(--success-soft)] py-2.5">
+              <div className="raised-box raised-box-success rounded-[10px] border border-[var(--success-border)] bg-[var(--success-soft)] py-2.5">
                 <strong className="block text-[18px] font-bold tabular-nums text-[var(--success-fg)]">
                   {summary.workProgress.completed}
                 </strong>

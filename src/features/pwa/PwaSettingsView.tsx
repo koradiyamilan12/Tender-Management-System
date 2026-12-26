@@ -371,7 +371,7 @@ export function PwaSettingsView() {
             {NOTIFICATION_CATEGORIES.map((cat) => (
               <label
                 key={cat.key}
-                className="flex cursor-pointer items-start gap-3 rounded-[10px] border border-[var(--border)] bg-[var(--surface-elevated)] p-3.5 transition-colors hover:border-[var(--border-strong)]"
+                className="raised-box flex cursor-pointer items-start gap-3 rounded-[10px] border border-[var(--border)] bg-[var(--surface-elevated)] p-3.5 transition-colors hover:border-[var(--border-strong)]"
               >
                 <Checkbox
                   className="mt-0.5"

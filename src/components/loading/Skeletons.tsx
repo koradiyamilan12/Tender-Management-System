@@ -77,7 +77,7 @@ export function TableRowsSkeleton({ rows = 6, cols = 6 }: { rows?: number; cols?
   const safeCols = Math.min(cols, 7);
   return (
     <div
-      className="overflow-hidden rounded-[12px] border border-[var(--border)] bg-[var(--card)]"
+      className="raised-box overflow-hidden rounded-[12px] border border-[var(--border)] bg-[var(--card)]"
       aria-busy="true"
       aria-label="Loading rows"
     >
@@ -150,8 +150,8 @@ export function DetailSkeleton() {
           <SkeletonBlock className="h-4 w-52" />
         </div>
         <div className="flex gap-2">
-          <SkeletonBlock className="h-7 w-24 rounded-full" />
-          <SkeletonBlock className="h-7 w-32 rounded-full" />
+          <SkeletonBlock className="h-[30px] w-24 rounded-[10px]" />
+          <SkeletonBlock className="h-[30px] w-32 rounded-[10px]" />
         </div>
       </div>
       <div className="panel p-6 space-y-4">

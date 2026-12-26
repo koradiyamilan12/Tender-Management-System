@@ -40,7 +40,7 @@ export function ConfirmDialog({
               {destructive && (
                 <span
                   aria-hidden="true"
-                  className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-[var(--danger-border)] bg-[var(--danger-soft)] text-[var(--danger-fg)]"
+                  className="raised-box raised-box-danger mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-[var(--danger-border)] bg-[var(--danger-soft)] text-[var(--danger-fg)]"
                 >
                   <AlertTriangle size={18} />
                 </span>

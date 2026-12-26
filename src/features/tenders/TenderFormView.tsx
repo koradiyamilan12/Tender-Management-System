@@ -402,7 +402,7 @@ export function TenderFormView({ tender }: { tender?: Tender }) {
             {(!tender || tender.workflowStage === "Draft") && (
               <Button
                 type="button"
-                variant="success"
+                variant="primary"
                 loading={saving}
                 onClick={handleSubmit((vals) => void save(vals, false))}
               >

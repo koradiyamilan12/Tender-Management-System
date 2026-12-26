@@ -186,7 +186,7 @@ export function ReportsView() {
         actions={loading && tenders.length > 0 ? <InlineLoader label="Refreshing…" /> : undefined}
       >
         {error && (
-          <div className="mb-4 rounded-[12px] border border-[var(--border)] bg-[var(--card)]">
+          <div className="raised-box mb-4 rounded-[12px] border border-[var(--border)] bg-[var(--card)]">
             <ErrorState title="Could not load report data" message={error} onRetry={reload} />
           </div>
         )}

@@ -89,7 +89,7 @@ export function ApprovalsView() {
           />
         </div>
         {error && (
-          <div className="mb-4 rounded-[12px] border border-[var(--border)] bg-[var(--card)]">
+          <div className="raised-box mb-4 rounded-[12px] border border-[var(--border)] bg-[var(--card)]">
             <ErrorState title="Could not load approvals" message={error} onRetry={() => void reload()} />
           </div>
         )}

@@ -25,7 +25,7 @@ export function SearchInput({
       />
       <input
         type="search"
-        className="input with-leading-icon"
+        className="input with-leading-icon search-bar-raised"
         style={value ? { paddingRight: 36 } : undefined}
         value={value}
         onChange={(e) => onChange(e.target.value)}
