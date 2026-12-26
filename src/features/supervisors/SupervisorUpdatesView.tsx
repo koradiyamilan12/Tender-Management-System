@@ -586,10 +586,10 @@ export function SupervisorUpdatesView() {
             </FormField>
           </div>
           <div className="action-row" style={{ marginTop: 20, justifyContent: "flex-end" }}>
-            <Button type="button" onClick={closeForm}>
+            <Button type="button" variant="danger" onClick={closeForm}>
               Cancel
             </Button>
-            <Button type="submit" variant="primary">
+            <Button type="submit" variant="success">
               {editing ? "Save Changes" : "Save Report"}
             </Button>
           </div>

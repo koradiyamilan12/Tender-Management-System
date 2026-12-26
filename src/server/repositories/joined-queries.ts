@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, getTableColumns } from "drizzle-orm";
+import { and, eq, getTableColumns, sql } from "drizzle-orm";
 import type { AppDb } from "@/db/client";
 import {
   bankGuarantees,
@@ -22,7 +22,7 @@ export function selectSupervisorsWithSite(db: AppDb) {
   return db
     .select({
       row: getTableColumns(supervisors),
-      assignedSiteName: sites.name,
+      assignedSiteName: sql<string | null>`${sites.name}`.as("assigned_site_name"),
     })
     .from(supervisors)
     .leftJoin(
@@ -104,9 +104,9 @@ export function selectDailyUpdatesWithRefs(db: AppDb) {
   return db
     .select({
       row: getTableColumns(dailyUpdates),
-      supervisorName: supervisors.name,
-      siteName: sites.name,
-      workOrderNumber: workOrders.workOrderNumber,
+      supervisorName: sql<string>`${supervisors.name}`.as("supervisor_name"),
+      siteName: sql<string>`${sites.name}`.as("site_name"),
+      workOrderNumber: sql<string | null>`${workOrders.workOrderNumber}`.as("work_order_number"),
     })
     .from(dailyUpdates)
     .innerJoin(

@@ -45,9 +45,9 @@ export async function GET(request: Request) {
       db
         .select({
           ...getTableColumns(approvals),
-          tenderCode: tenders.tenderId,
-          tenderName: tenders.name,
-          tenderDbId: tenders.id,
+          tenderCode: sql<string>`${tenders.tenderId}`.as("tender_code"),
+          tenderName: sql<string>`${tenders.name}`.as("tender_name"),
+          tenderDbId: sql<string>`${tenders.id}`.as("tender_db_id"),
         })
         .from(approvals)
         .innerJoin(

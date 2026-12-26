@@ -174,7 +174,7 @@ export function UsersManagementView() {
                 />
               </div>
               <div className="form-actions">
-                <Button type="button" onClick={() => setCreateOpen(false)}>
+                <Button type="button" variant="danger" onClick={() => setCreateOpen(false)}>
                   Cancel
                 </Button>
                 <Button type="submit" variant="primary" loading={methods.formState.isSubmitting}>

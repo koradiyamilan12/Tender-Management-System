@@ -673,6 +673,7 @@ function ApprovalDialog({
           <div className="form-actions">
             <Button
               type="button"
+              variant="danger"
               onClick={() => {
                 methods.reset();
                 onClose();

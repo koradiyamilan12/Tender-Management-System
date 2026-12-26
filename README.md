@@ -10,7 +10,7 @@ Google Drive synchronization, Dexie/IndexedDB browser databases, client-side syn
 
 - **Framework:** Next.js 15.5 (App Router), React 19, TypeScript (strict mode)
 - **Runtime:** Cloudflare Workers via `@opennextjs/cloudflare`
-- **Database:** Cloudflare D1 (SQLite) with Drizzle ORM (`src/db/schema/*`, additive SQL migrations in `src/db/migrations/`)
+- **Database:** Cloudflare D1 (SQLite) with Drizzle ORM — 21 normalized tables across 5 additive SQL migrations (`src/db/schema/*`, `src/db/migrations/0000`–`0004`), schema v5 with composite tenant-scoped FKs and append-only audit/approval history. See [`database.md`](./database.md) for the full schema reference.
 - **Document Storage:** Private Cloudflare R2 bucket (`DOCUMENTS`) with streamed downloads, SHA-256 checksums, and `Cache-Control: private, no-store`
 - **Auth & Security:** Server-side D1 sessions (`tf_session` HttpOnly/SameSite/Secure cookie), PBKDF2-SHA256 (100,000 iterations), CSRF double-submit + Origin validation, D1-backed login throttling, server-enforced RBAC & organization isolation
 - **Exports & Archives:** Dynamic client-side imports for `jspdf`, `docx`, `xlsx`, `jszip`, and `cmdk`; verified ZIP cloud backups assembled in browser memory
@@ -59,7 +59,7 @@ cp .dev.vars.example .dev.vars
 
 # Apply D1 migrations locally & seed dev data
 npm run db:migrate:local
-npm run db:seed:local
+npm run db:seed:local          # --remote for production, --with-demo-data to force demo accounts
 
 # Development (http://localhost:3000, local D1 + R2 via Miniflare)
 npm run dev
@@ -67,15 +67,43 @@ npm run dev
 # Verification
 npm run typecheck
 npm run lint
-npm test
+node scripts/verify-db-redesign.mjs   # in-memory SQLite schema/constraint suite
 npm run build
 
-# Cloudflare Workers (OpenNext) build & preview (http://localhost:8787)
+# Cloudflare Workers (OpenNext) build, preview & deploy (http://localhost:8787)
 npm run cf:build
 npm run cf:preview
+npm run cf:deploy                  # deploy to dev worker (tenderflow)
+npm run cf:deploy:prod             # deploy to production worker (tenderflow-prod)
 ```
 
 > Do **not** run `npm run db:migrate:remote` or `npm run cf:deploy:prod` without explicit approval.
+
+### QA & smoke scripts (require a running dev server on :3000)
+
+```bash
+BASE_URL=http://localhost:3000 node scripts/qa-api-smoke.mjs      # REST API + RBAC checks
+BASE_URL=http://localhost:3000 node scripts/qa-browser-smoke.mjs # Playwright route/page smoke
+BASE_URL=http://localhost:3000 node scripts/qa-login-ui.mjs      # Login UI flow
+BASE_URL=http://localhost:3000 node scripts/verify-api-contracts.mjs
+```
+
+---
+
+## Environment Variables
+
+Set in `.env.local` (public/`NEXT_PUBLIC_*`), `.dev.vars` (Worker secrets/vars for Wrangler), or via `wrangler secret put` / `wrangler.jsonc` `vars` for deployed environments.
+
+| Variable | Required | Purpose |
+|---|---|---|
+| `NEXT_PUBLIC_APP_URL` | Yes | Public base URL used by the app and smoke scripts |
+| `SESSION_SECRET` | Yes (Worker) | Session/CSRF signing secret, ≥32 random bytes (`openssl rand -base64 32`) |
+| `APP_ENV` | Yes | `development` or `production` |
+| `DEMO_MODE` | No | `true` only in isolated local demo setups; always `false` in production |
+| `MAX_UPLOAD_BYTES` | No | Upload size limit (default 50 MB) |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` | No | Web Push (VAPID) configuration |
+| `BOOTSTRAP_ADMIN_EMAIL` / `BOOTSTRAP_ADMIN_NAME` / `BOOTSTRAP_ADMIN_PASSWORD` | Seed only | Initial admin credentials for `scripts/seed-d1.mjs` |
+| `TOKEN_ENCRYPTION_KEY` | Legacy | Present in env templates but currently unused by the app |
 
 ---
 

@@ -556,10 +556,10 @@ export function BankGuaranteesView() {
             </section>
 
             <div className="form-actions">
-              <Button type="button" onClick={() => setEditor(null)}>
+              <Button type="button" variant="danger" onClick={() => setEditor(null)}>
                 Cancel
               </Button>
-              <Button type="submit" variant="primary">
+              <Button type="submit" variant="success">
                 <Landmark /> Save Bank Guarantee
               </Button>
             </div>

@@ -3,7 +3,6 @@
 import {
   FileArchive,
   RefreshCw,
-  Smartphone,
   Upload,
   Users,
 } from "lucide-react";
@@ -233,11 +232,6 @@ export function SettingsView() {
       <PageHeader
         title="Settings & Backup"
         description="Download backups, restore data, and manage application preferences."
-        actions={
-          <Link className="btn secondary" href="/settings/pwa">
-            <Smartphone size={18} /> App Settings
-          </Link>
-        }
       />
 
       <div className="two-column" style={{ marginTop: 0 }}>
@@ -261,7 +255,7 @@ export function SettingsView() {
                 >
                   <FileArchive /> Download Backup
                 </Button>
-                <Button onClick={() => void loadHistory()}>
+                <Button variant="danger" onClick={() => void loadHistory()}>
                   <RefreshCw /> Refresh History
                 </Button>
               </div>

@@ -354,10 +354,10 @@ export function DocumentCenterView() {
               </FormField>
             </div>
             <div className="form-actions">
-              <Button type="button" onClick={() => setRenameTarget(null)}>
+              <Button type="button" variant="danger" onClick={() => setRenameTarget(null)}>
                 Cancel
               </Button>
-              <Button type="submit" variant="primary">
+              <Button type="submit" variant="success">
                 Save name
               </Button>
             </div>
@@ -949,7 +949,7 @@ function UploadDialog({
             )}
           </div>
           <div className="form-actions">
-            <Button type="button" onClick={onClose}>
+            <Button type="button" variant="danger" onClick={onClose}>
               Cancel
             </Button>
             <Button type="submit" variant="primary" disabled={progress !== null}>

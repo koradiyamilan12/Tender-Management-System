@@ -151,13 +151,13 @@ export function RecordEditor({
             )}
           </div>
           <div className="form-actions">
-            <Button type="button" onClick={onClose}>
+            <Button type="button" variant="danger" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="button" onClick={() => methods.reset(initialFor(entity, config))}>
+            <Button type="button" variant="warning" onClick={() => methods.reset(initialFor(entity, config))}>
               Reset
             </Button>
-            <Button type="submit" variant="primary" loading={saving} loadingText="Saving…">
+            <Button type="submit" variant="success" loading={saving} loadingText="Saving…">
               Save {config.singular}
             </Button>
           </div>

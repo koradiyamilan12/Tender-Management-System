@@ -4,13 +4,11 @@ import {
   Bell,
   BellRing,
   Download,
-  FileArchive,
   RefreshCw,
   Smartphone,
   Trash2,
   Wifi,
 } from "lucide-react";
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -217,11 +215,6 @@ export function PwaSettingsView() {
       <PageHeader
         title="App Settings"
         description="Install TenderFlow on your device, check for updates, test your connection, and manage notifications."
-        actions={
-          <Link className="btn secondary" href="/settings">
-            <FileArchive size={18} /> Settings &amp; Backup
-          </Link>
-        }
       />
 
       <div className="two-column" style={{ marginTop: 0 }}>
@@ -277,7 +270,7 @@ export function PwaSettingsView() {
                 </Button>
               )
             )}
-            <Button onClick={() => void handleCheckUpdate()} disabled={checkingUpdate}>
+            <Button variant="success" onClick={() => void handleCheckUpdate()} disabled={checkingUpdate}>
               <RefreshCw size={18} className={checkingUpdate ? "animate-spin" : undefined} />
               Check for Updates
             </Button>
@@ -310,7 +303,7 @@ export function PwaSettingsView() {
           </div>
 
           <div className="action-row" style={{ marginTop: 18 }}>
-            <Button onClick={() => void handleVerifyNetwork()} disabled={checkingNetwork}>
+            <Button variant="success" onClick={() => void handleVerifyNetwork()} disabled={checkingNetwork}>
               <Wifi size={18} /> {checkingNetwork ? "Checking…" : "Check Connection"}
             </Button>
             <Button variant="danger" onClick={() => setClearCacheConfirm(true)}>

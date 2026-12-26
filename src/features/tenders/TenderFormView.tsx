@@ -386,11 +386,12 @@ export function TenderFormView({ tender }: { tender?: Tender }) {
             department verification and starts the approval process.
           </p>
           <div className="form-actions">
-            <Button type="button" onClick={() => router.back()}>
+            <Button type="button" variant="danger" onClick={() => router.back()}>
               <ArrowLeft size={18} /> Cancel
             </Button>
             <Button
               type="button"
+              variant="warning"
               onClick={() => {
                 reset(defaultValuesFor(tender));
                 setFile(null);
@@ -401,14 +402,14 @@ export function TenderFormView({ tender }: { tender?: Tender }) {
             {(!tender || tender.workflowStage === "Draft") && (
               <Button
                 type="button"
-                variant="secondary"
+                variant="success"
                 loading={saving}
                 onClick={handleSubmit((vals) => void save(vals, false))}
               >
                 <Save size={18} /> Save as Draft
               </Button>
             )}
-            <Button type="submit" variant="primary" loading={saving} loadingText="Saving…">
+            <Button type="submit" variant="success" loading={saving} loadingText="Saving…">
               <Send size={17} /> {tender ? "Update Tender" : "Submit Tender"}
             </Button>
           </div>

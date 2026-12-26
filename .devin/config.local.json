@@ -21,7 +21,8 @@
       "Exec(sed)",
       "Exec(cat)",
       "Exec(npm ls)",
-      "Exec(tail)"
+      "Exec(tail)",
+      "Exec(xargs)"
     ]
   }
 }
