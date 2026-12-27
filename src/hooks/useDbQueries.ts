@@ -23,6 +23,7 @@ export interface PageResult<T> {
   page: number;
   pageSize: number;
   pageCount: number;
+  hasNextPage?: boolean;
 }
 
 export function useDebouncedValue<T>(value: T, delayMs = 200): T {
@@ -72,13 +73,24 @@ export function useModuleRecords<T extends AnyEntity>(
     setLoading(true);
     setError(null);
     const endpoint = API_ENDPOINT_FOR_MODULE[key];
-    void apiGet<PageResult<T>>(endpoint, { page: 1, pageSize: 100 }, { signal: controller.signal })
-      .then((res) => {
-        if (!controller.signal.aborted) {
-          setData(res.items ?? []);
-          setLoading(false);
-        }
-      })
+    // Page through the full result set (server caps pageSize at 100) so module
+    // pickers and registers never silently drop records beyond the first page.
+    void (async () => {
+      const all: T[] = [];
+      for (let page = 1; page <= 20; page += 1) {
+        const res = await apiGet<PageResult<T>>(
+          endpoint,
+          { page, pageSize: 100 },
+          { signal: controller.signal },
+        );
+        all.push(...(res.items ?? []));
+        if (!res.hasNextPage) break;
+      }
+      if (!controller.signal.aborted) {
+        setData(all);
+        setLoading(false);
+      }
+    })()
       .catch((err) => {
         if (!controller.signal.aborted && !isAbortError(err)) {
           setError(err instanceof Error ? err.message : "Failed to load records.");

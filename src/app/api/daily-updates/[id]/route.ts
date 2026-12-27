@@ -1,6 +1,6 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { getDb, getRawD1 } from "@/db/client";
-import { dailyUpdates, sites, supervisors, workOrders } from "@/db/schema";
+import { dailyUpdates, sites, supervisors, tenders, workOrders } from "@/db/schema";
 import { requirePermission } from "@/server/auth/guards";
 import { isSupervisorScoped } from "@/server/auth/permissions";
 import { ApiError, createRequestId, jsonError, jsonOk, parseJsonBody } from "@/server/http";
@@ -11,6 +11,19 @@ import { appendAuditLog, buildAuditEntry } from "@/server/services/audit";
 import { dailyUpdateInputSchema } from "@/server/validation/schemas";
 
 export const dynamic = "force-dynamic";
+
+/**
+ * A work order inherits its site from its tender. The daily update's site must
+ * match: compare tender.site_id when set, otherwise fall back to the tender's
+ * free-text site name vs the selected site's name.
+ */
+function workOrderSiteMismatch(
+  wo: { tenderSiteId: string | null; tenderSiteName: string | null },
+  site: { id: string; name: string },
+): boolean {
+  if (wo.tenderSiteId) return wo.tenderSiteId !== site.id;
+  return (wo.tenderSiteName ?? "").trim().toLowerCase() !== site.name.trim().toLowerCase();
+}
 
 export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
   const requestId = createRequestId(request);
@@ -52,8 +65,17 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
         .limit(1),
       body.workOrderId
         ? db
-            .select({ id: workOrders.id, workOrderNumber: workOrders.workOrderNumber })
+            .select({
+              id: workOrders.id,
+              workOrderNumber: workOrders.workOrderNumber,
+              tenderSiteId: tenders.siteId,
+              tenderSiteName: tenders.siteName,
+            })
             .from(workOrders)
+            .innerJoin(
+              tenders,
+              and(eq(tenders.orgId, workOrders.orgId), eq(tenders.id, workOrders.tenderId)),
+            )
             .where(
               and(
                 eq(workOrders.id, body.workOrderId),
@@ -63,18 +85,33 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
             )
             .limit(1)
         : db
-            .select({ id: workOrders.id, workOrderNumber: workOrders.workOrderNumber })
+            .select({
+              id: workOrders.id,
+              workOrderNumber: workOrders.workOrderNumber,
+              tenderSiteId: tenders.siteId,
+              tenderSiteName: tenders.siteName,
+            })
             .from(workOrders)
+            .innerJoin(
+              tenders,
+              and(eq(tenders.orgId, workOrders.orgId), eq(tenders.id, workOrders.tenderId)),
+            )
             .where(sql`0`),
     ]);
 
     const existing = existingRows[0];
     if (!existing) throw new ApiError(404, "NOT_FOUND", "Daily update not found.");
-    if (
-      isSupervisorScoped(session.user.role, session.user.supervisorId) &&
-      existing.supervisorId !== session.user.supervisorId
-    ) {
-      throw new ApiError(403, "FORBIDDEN", "You can only edit your own daily updates.");
+    if (isSupervisorScoped(session.user.role, session.user.supervisorId)) {
+      if (existing.supervisorId !== session.user.supervisorId) {
+        throw new ApiError(403, "FORBIDDEN", "You can only edit your own daily updates.");
+      }
+      if (body.supervisorId !== session.user.supervisorId) {
+        throw new ApiError(
+          403,
+          "FORBIDDEN",
+          "Supervisors cannot reassign a daily update to another supervisor.",
+        );
+      }
     }
     const sup = supRows[0];
     const site = siteRows[0];
@@ -84,6 +121,13 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     }
     if (body.workOrderId && !wo && body.workOrderId !== existing.workOrderId) {
       throw new ApiError(400, "INVALID_WORK_ORDER", "Selected work order does not exist or is inactive.");
+    }
+    if (wo && workOrderSiteMismatch(wo, site)) {
+      throw new ApiError(
+        400,
+        "WORK_ORDER_SITE_MISMATCH",
+        "Selected work order belongs to a different site than this daily update.",
+      );
     }
 
     const expectedRev = body.expectedRevision ?? existing.revision;

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Comprehensive verification & benchmark suite for TenderFlow schema v5 (migration 0004).
+ * Comprehensive verification & benchmark suite for TenderFlow schema v6 (migrations 0000-0005).
  * Runs purely against isolated in-memory SQLite (node:sqlite) — never touches production or local state.
  *
  * Usage:
@@ -19,6 +19,7 @@ const MIGRATIONS = [
   "0002_extra_perf_indexes.sql",
   "0003_remove_users_is_demo.sql",
   "0004_redesign_integrity.sql",
+  "0005_notification_read_state.sql",
 ];
 
 function applyAllMigrations(db) {
@@ -60,7 +61,7 @@ const d1 = "2026-12-26";
 const d2 = "2027-01-15";
 const d3 = "2027-02-15";
 
-console.log("=== TenderFlow Schema v5 Verification Suite ===");
+console.log("=== TenderFlow Schema v6 Verification Suite ===");
 
 const db = new DatabaseSync(":memory:");
 applyAllMigrations(db);
@@ -232,6 +233,61 @@ test("CHECK constraints enforce valid money, progress, dates, enums, and boolean
     "invalid boolean read=2",
     /CHECK/i,
   );
+});
+
+test("notification_user_state gives per-user read state with FK enforcement", () => {
+  db.exec(
+    `INSERT INTO users (id, org_id, name, email, password_hash, role, is_active, created_at, updated_at)
+     VALUES ('u-a2', 'org-a', 'Viewer A2', 'a2@test.local', 'hash', 'Viewer', 1, '${now}', '${now}')`,
+  );
+  db.exec(
+    `INSERT INTO notifications (id, org_id, notification_id, title, message, kind, read, created_at, updated_at)
+     VALUES ('n-1', 'org-a', 'N-1', 'T', 'M', 'deadline', 0, '${now}', '${now}')`,
+  );
+  db.exec(
+    `INSERT INTO notification_user_state (org_id, notification_id, user_id, read, read_at, created_at, updated_at)
+     VALUES ('org-a', 'n-1', 'u-a', 1, '${now}', '${now}', '${now}')`,
+  );
+
+  const effectiveRead = (uid) =>
+    db
+      .prepare(
+        `SELECT coalesce((SELECT s.read FROM notification_user_state s
+           WHERE s.org_id = n.org_id AND s.notification_id = n.id AND s.user_id = ?), n.read) AS r
+         FROM notifications n WHERE n.id = 'n-1'`,
+      )
+      .get(uid).r;
+  assert.equal(effectiveRead("u-a"), 1, "u-a state row marks notification read");
+  assert.equal(effectiveRead("u-a2"), 0, "u-a2 without state row still sees it unread");
+
+  // Cross-org notification reference is rejected by the composite FK.
+  expectThrows(
+    () =>
+      db.exec(
+        `INSERT INTO notification_user_state (org_id, notification_id, user_id, read, created_at, updated_at)
+         VALUES ('org-b', 'n-1', 'u-b', 1, '${now}', '${now}')`,
+      ),
+    "cross-org notification state",
+    /FOREIGN KEY/i,
+  );
+  // Cross-org user reference is rejected too.
+  expectThrows(
+    () =>
+      db.exec(
+        `INSERT INTO notification_user_state (org_id, notification_id, user_id, read, created_at, updated_at)
+         VALUES ('org-a', 'n-1', 'u-b', 1, '${now}', '${now}')`,
+      ),
+    "cross-org user state",
+    /FOREIGN KEY/i,
+  );
+  // Upsert (mark read -> unread -> read) works on the composite PK.
+  db.exec(
+    `INSERT INTO notification_user_state (org_id, notification_id, user_id, read, read_at, created_at, updated_at)
+     VALUES ('org-a', 'n-1', 'u-a', 0, NULL, '${now}', '${now}')
+     ON CONFLICT(org_id, notification_id, user_id)
+     DO UPDATE SET read = excluded.read, read_at = excluded.read_at, updated_at = excluded.updated_at`,
+  );
+  assert.equal(effectiveRead("u-a"), 0, "state row overrides legacy flag back to unread");
 });
 
 test("documents.object_key is unique for non-null values and allows multiple NULLs", () => {

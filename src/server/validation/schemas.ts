@@ -191,7 +191,7 @@ export const paymentInputSchema = z.object({
   paymentDate: z.string().min(1).max(20),
   bankName: z.string().trim().min(1).max(160),
   paymentStatus: z
-    .enum(["Not Paid", "Paid", "Pending Verification", "Rejected", "Refunded"])
+    .enum(["Not Paid", "Paid", "Pending Verification", "Rejected", "Refunded", "Verified"])
     .default("Pending Verification"),
   remarks: z.string().max(2000).optional().default(""),
   expectedRevision: z.number().int().positive().optional(),

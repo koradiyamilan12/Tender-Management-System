@@ -42,6 +42,13 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     if (!existing) throw new ApiError(404, "NOT_FOUND", "Payment not found.");
     const tender = tenderRows[0];
     if (!tender) throw new ApiError(404, "TENDER_NOT_FOUND", "Linked tender does not exist.");
+    if (body.paymentStatus === "Verified" && existing.paymentStatus !== "Verified") {
+      throw new ApiError(
+        400,
+        "INVALID_STATUS",
+        "Use the payment verification endpoint to mark a payment as Verified.",
+      );
+    }
 
     const expectedRev = body.expectedRevision ?? existing.revision;
     const now = new Date().toISOString();

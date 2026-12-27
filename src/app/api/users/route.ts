@@ -1,6 +1,6 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { auditLogs, users } from "@/db/schema";
+import { auditLogs, supervisors, users } from "@/db/schema";
 import { requirePermission } from "@/server/auth/guards";
 import { hashPassword } from "@/server/auth/password";
 import {
@@ -59,6 +59,23 @@ export async function POST(request: Request) {
       .get();
     if (existing) {
       throw new ApiError(409, "DUPLICATE_EMAIL", "A user with this email already exists.");
+    }
+
+    if (body.supervisorId) {
+      const supervisor = await db
+        .select({ id: supervisors.id })
+        .from(supervisors)
+        .where(
+          and(
+            eq(supervisors.orgId, session.user.orgId),
+            eq(supervisors.id, body.supervisorId),
+            isNull(supervisors.deletedAt),
+          ),
+        )
+        .get();
+      if (!supervisor) {
+        throw new ApiError(400, "INVALID_SUPERVISOR", "Linked supervisor does not exist in this organization.");
+      }
     }
 
     const now = new Date().toISOString();

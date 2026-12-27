@@ -1,6 +1,6 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { getDb, getRawD1 } from "@/db/client";
-import { documents, tenders, workOrders } from "@/db/schema";
+import { documents, tenders, workCompletions, workOrders } from "@/db/schema";
 import { rupeesToPaise } from "@/lib/money";
 import { requirePermission } from "@/server/auth/guards";
 import { ApiError, createRequestId, jsonError, jsonOk, parseJsonBody } from "@/server/http";
@@ -21,11 +21,12 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     const orgId = session.user.orgId;
     const db = await getDb();
 
-    const [existingRows, tenderRows, docRows] = await db.batch([
+    const [existingRows, tenderRows, docRows, completionCountRows] = await db.batch([
       db
         .select({
           id: workOrders.id,
           revision: workOrders.revision,
+          tenderId: workOrders.tenderId,
           documentId: workOrders.documentId,
         })
         .from(workOrders)
@@ -48,12 +49,31 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
             .where(and(eq(documents.id, body.documentId), eq(documents.orgId, orgId), isNull(documents.deletedAt)))
             .limit(1)
         : db.select({ id: documents.id }).from(documents).where(sql`0`),
+      db
+        .select({ count: sql<number>`count(*)` })
+        .from(workCompletions)
+        .where(
+          and(
+            eq(workCompletions.orgId, orgId),
+            eq(workCompletions.workOrderId, id),
+            isNull(workCompletions.deletedAt),
+          ),
+        ),
     ]);
 
     const existing = existingRows[0];
     if (!existing) throw new ApiError(404, "NOT_FOUND", "Work order not found.");
     const tender = tenderRows[0];
     if (!tender) throw new ApiError(404, "TENDER_NOT_FOUND", "Linked tender does not exist.");
+    // Re-pointing a work order to another tender would orphan its completions'
+    // tender consistency, so it is only allowed while no completion references it.
+    if (tender.id !== existing.tenderId && Number(completionCountRows[0]?.count ?? 0) > 0) {
+      throw new ApiError(
+        409,
+        "WORK_ORDER_IN_USE",
+        "Cannot change the tender of a work order that already has work completions.",
+      );
+    }
     if (body.documentId && !docRows[0] && body.documentId !== existing.documentId) {
       throw new ApiError(400, "INVALID_DOCUMENT", "Linked document does not exist or is inactive.");
     }

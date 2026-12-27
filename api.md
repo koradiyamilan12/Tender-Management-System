@@ -2,7 +2,7 @@
 
 Comprehensive reference for all **44 Next.js App Router API route handlers** under `src/app/api/`. All routes run dynamically (`export const dynamic = "force-dynamic"`) on **Cloudflare Workers (OpenNext)** backed by **Cloudflare D1 (SQLite / Drizzle ORM)** and private **Cloudflare R2** object storage.
 
-For database tables, constraints, and migrations, see [`database.md`](./database.md).
+For database tables, constraints, and migrations, see [`database.md`](./database.md) (design guarantees) and [`db.md`](./db.md) (column-level reference).
 
 ---
 
@@ -151,6 +151,8 @@ Permissions are server-enforced via `requirePermission(request, permission)` (`s
 | `400` | `EMPTY_FILE` | Uploaded file is 0 bytes |
 | `400` | `INVALID_SITE` / `INVALID_SUPERVISOR` / `INVALID_DOCUMENT` / `INVALID_WORK_ORDER` / `INVALID_REFERENCE` | Referenced record does not exist or is soft-deleted in the org |
 | `400` | `WORK_ORDER_TENDER_MISMATCH` | Work completion's `workOrderId` belongs to a different tender |
+| `400` | `WORK_ORDER_SITE_MISMATCH` | Daily update's `workOrderId` belongs to a work order whose tender site differs from `siteId` |
+| `400` | `INVALID_STATUS` | `paymentStatus: "Verified"` sent outside the `/verify` flow |
 | `400` | `ALREADY_CLOSED` | Attempted to approve a tender already in `Closed` stage |
 | `400` | `SELF_DEACTIVATE` / `SELF_DEMOTE` | Admin attempted to deactivate or demote themselves |
 | `401` | `UNAUTHORIZED` | Missing, expired, or inactive session |
@@ -169,6 +171,8 @@ Permissions are server-enforced via `requirePermission(request, permission)` (`s
 | `409` | `REVISION_CONFLICT` | Optimistic concurrency mismatch (`expectedRevision` stale) |
 | `409` | `WORKFLOW_CONFLICT` | Concurrent tender workflow update detected |
 | `409` | `WORKFLOW_GATE_BLOCKED` | Prerequisite missing for advancing workflow stage |
+| `409` | `WORK_ORDER_IN_USE` | Work order's `tenderId` cannot change while active completions reference it |
+| `409` | `DOCUMENT_IN_USE` | Document is linked to an active SD agreement or work order |
 | `409` | `AMBIGUOUS_ACCOUNT` | Email matches active users in multiple organizations |
 | `413` | `FILE_TOO_LARGE` | File exceeds runtime or org `maxUploadBytes` limit |
 | `415` | `UNSUPPORTED_FILE_TYPE` | File extension not in allowed extensions list |
@@ -391,6 +395,7 @@ Permission: `tenders:read` (returns `403` if assigned to another supervisor). Lo
 
 #### `PATCH /api/tenders/[id]`
 Permission: `tenders:write`. Uses full `tenderInputSchema` + optional `expectedRevision`.
+- **Nullable links:** `siteId` / `supervisorId` accept `null` (or `""`) to clear the link; omitting the field preserves it. Site/supervisor snapshot columns (`siteAddress`, `city`, `state`, `pinCode`, `supervisorName`, `siteContact`) refresh from the linked record and are cleared when the link changes to an ad-hoc value.
 - **Workflow invariant:** Editing a progressed tender never resets `status` or `workflowStage`. `submit: true` only promotes a tender currently in `"Draft"` → `"Submitted"` / `"Fee / EMD Verification"`.
 - Computes field-level audit diff (`changedFields`) via `appendAuditLog()`.
 - **Response `200`:** `{ item: Tender }`
@@ -467,11 +472,11 @@ Permission: `payments:read`.
 #### `POST /api/payments`
 Permission: `payments:write`. **Cannot self-verify:** `verificationStatus` is forced to `"Pending"` and `verifiedBy` / `verificationDate` to `null`.
 - **Required fields:** `paymentId`, `tenderId`, `feeAmount` (`>= 0`), `emdAmount` (`>= 0`, and `feeAmount > 0 || emdAmount > 0`), `paymentType` (`"Tender Fee" | "EMD" | "Combined"`), `paymentMode`, `transactionNumber`, `receiptNumber`, `paymentDate`, `bankName`.
-- **Optional:** `paymentStatus` (`"Not Paid" | "Paid" | "Pending Verification" | "Rejected" | "Refunded"`, default `"Pending Verification"`), `remarks`.
+- **Optional:** `paymentStatus` (`"Not Paid" | "Paid" | "Pending Verification" | "Rejected" | "Refunded"`, default `"Pending Verification"`; `"Verified"` is rejected with `400 INVALID_STATUS` — use `/verify`).
 - **Response `201`:** `{ item: Payment }`.
 
 #### `PATCH /api/payments/[id]`
-Permission: `payments:write`. Full schema + optional `expectedRevision`. Preserves `"Verified"` status if already verified (must use `/verify` to change verification state). Returns `200 { item }`.
+Permission: `payments:write`. Full schema + optional `expectedRevision`. Preserves `"Verified"` status if already verified; sending `paymentStatus: "Verified"` for an unverified payment is rejected with `400 INVALID_STATUS` (must use `/verify` to change verification state). Returns `200 { item }`.
 
 #### `DELETE /api/payments/[id]`
 Permission: `payments:delete`. Soft-delete. Returns `200 { id, deleted: true }`.
@@ -515,7 +520,7 @@ Permission: `workOrders:write`. Validates active `tenderId` and optional active 
 - **Response `201`:** `{ item: WorkOrder }`.
 
 #### `PATCH /api/work-orders/[id]`
-Permission: `workOrders:write`. Full schema + optional `expectedRevision`. Returns `200 { item }`.
+Permission: `workOrders:write`. Full schema + optional `expectedRevision`. Changing `tenderId` is rejected with `409 WORK_ORDER_IN_USE` while active work completions reference the work order (would break the completion↔tender consistency rule). Returns `200 { item }`.
 
 #### `DELETE /api/work-orders/[id]`
 Permission: `workOrders:delete`. Soft-delete. Returns `200 { id, deleted: true }`.
@@ -588,13 +593,13 @@ Permission: `dailyUpdates:read` (supervisor-scoped when applicable).
 - **Response `200`:** paginated `{ items: SupervisorDailyUpdate[], ... }`.
 
 #### `POST /api/daily-updates`
-Permission: `dailyUpdates:write`. Scoped supervisors may only submit under their own `supervisorId`. Validates active `supervisorId`, `siteId`, and optional `workOrderId`. Auto-generates `reportId` (`SUP-DAY-...`) if omitted.
+Permission: `dailyUpdates:write`. Scoped supervisors may only submit under their own `supervisorId`. Validates active `supervisorId`, `siteId`, and optional `workOrderId`. When `workOrderId` is set, the work order's tender site must match `siteId` — compared via `tenders.site_id`, falling back to `tenders.site_name` vs `sites.name` for ad-hoc sites (`400 WORK_ORDER_SITE_MISMATCH`). Auto-generates `reportId` (`SUP-DAY-...`) if omitted.
 - **Required fields:** `reportDate`, `supervisorId`, `siteId`, `workCompleted`, `progressPercent` (`0..100` int), `workersPresent` (`0..100000` int).
 - **Optional:** `reportId`, `workOrderId`, `materialsUsed`, `issues`, `nextDayPlan`, `safetyIncidents` (`0..10000`, default `0`), `status` (`"On Track" | "Delayed" | "Blocked"`, default `"On Track"`).
 - **Response `201`:** `{ item: SupervisorDailyUpdate }`.
 
 #### `PATCH /api/daily-updates/[id]`
-Permission: `dailyUpdates:write`. Scoped supervisors may only edit their own records. Full schema + optional `expectedRevision`. Returns `200 { item }`.
+Permission: `dailyUpdates:write`. Scoped supervisors may only edit their own records and cannot reassign `supervisorId` to another supervisor (`403 FORBIDDEN`). Same work-order↔site consistency check as POST (`400 WORK_ORDER_SITE_MISMATCH`). Full schema + optional `expectedRevision`. Returns `200 { item }`.
 
 #### `DELETE /api/daily-updates/[id]`
 Permission: `dailyUpdates:delete`. Soft-delete. Returns `200 { id, deleted: true }`.
@@ -635,9 +640,9 @@ Permission: `documents:write`. Renames metadata in D1 without copying/moving the
 - **Response `200`:** `{ item: ManagedDocument }`
 
 #### `DELETE /api/documents/[id]`
-Permission: `documents:delete`. Transitions `deleteStatus` to `"pending_delete"`, deletes the R2 object if no other active document shares `objectKey`, then sets `deletedAt` and `deleteStatus = "deleted"`.
+Permission: `documents:delete`. Rejects with `409 DOCUMENT_IN_USE` while an active SD agreement or work order references the document (unlink it first). Otherwise transitions `deleteStatus` to `"pending_delete"`, deletes the R2 object if no other active document shares `objectKey`, then sets `deletedAt` and `deleteStatus = "deleted"`.
 - **Response `200`:** `{ id, deleted: true, r2Deleted: boolean }`
-- **Errors:** `404 NOT_FOUND`, `502 STORAGE_DELETE_FAILED` (row remains `pending_delete` for cleanup).
+- **Errors:** `404 NOT_FOUND`, `409 DOCUMENT_IN_USE`, `502 STORAGE_DELETE_FAILED` (row remains `pending_delete` for cleanup).
 
 #### `GET /api/documents/[id]/file`
 Permission: `documents:read`. Streams the binary directly from R2 (`object.body`).
@@ -651,14 +656,16 @@ Permission: `documents:read`. Streams the binary directly from R2 (`object.body`
 
 #### `GET /api/notifications`
 Permission: `notifications:read`.
-- **Count-only mode (`?countOnly=1`):** `{ "unreadCount": number }` (uses covering partial index).
+- **Visibility:** broadcast rows (`user_id` null) are returned to every org user; targeted rows (`user_id` set) only to that user.
+- **Read state:** per-user via `notification_user_state`, falling back to the legacy `notifications.read` flag when the user has no state row. `read` in each item and `unreadCount` reflect the requesting user only.
+- **Count-only mode (`?countOnly=1`):** `{ "unreadCount": number }`.
 - **Full mode:** `{ "items": Notification[], "unreadCount": number }` (latest 200 rows).
 
 #### `POST /api/notifications`
-Permission: `notifications:write`. Discriminated union body on `action`:
-- `{ "action": "mark", "id": "string", "read": boolean }`
-- `{ "action": "markAllRead" }`
-- `{ "action": "regenerate" }` — recomputes calendar-based notifications and batch-upserts in chunks of 50.
+Permission: `notifications:read` for `mark` / `markAllRead` (any role may update its own read state); `notifications:write` required for `regenerate`. Discriminated union body on `action`:
+- `{ "action": "mark", "id": "string", "read": boolean }` — upserts the caller's `notification_user_state` row (`404` if the notification is not visible to the caller).
+- `{ "action": "markAllRead" }` — inserts read-state rows for all of the caller's visible unread notifications in one statement.
+- `{ "action": "regenerate" }` — recomputes calendar-based broadcast notifications and batch-upserts in chunks of 50 (does not touch per-user read state).
 - **Response `200`:** `{ "unreadCount": number }`
 
 ---
@@ -709,7 +716,7 @@ Permission: `settings:read`. Merges org settings stored under key `org_app_setti
     "autoSyncEnabled": false,
     "maxUploadBytes": 52428800,
     "allowedExtensions": ["pdf", "doc", "docx", "xls", "xlsx", "csv", "jpg", "jpeg", "png", "webp", "txt"],
-    "schemaVersion": 5
+    "schemaVersion": 6
   }
   ```
 
@@ -730,12 +737,13 @@ Permission: `users:manage`. Lists all users in the org ordered by `createdAt DES
 Permission: `users:manage`. Creates user with PBKDF2-SHA256 hash and atomic audit log.
 - **Body:** `{ "name", "email", "password" (8+, letter + digit), "role", "supervisorId"?, "isActive"?: true }`
 - **Response `201`:** `{ "user": { id, orgId, name, email, role, isActive, supervisorId, createdAt, updatedAt } }`
-- **Errors:** `409 DUPLICATE_EMAIL`.
+- **Errors:** `409 DUPLICATE_EMAIL`, `400 INVALID_SUPERVISOR` (`supervisorId` must reference an active supervisor in the same org).
 
 #### `PATCH /api/users/[id]`
 Permission: `users:manage`. Revokes all active sessions if `isActive === false`, `password` changed, or `role` changed.
 - **Body (all optional):** `name`, `role`, `isActive`, `supervisorId`, `password`.
 - **Self-protection:** `400 SELF_DEACTIVATE` / `400 SELF_DEMOTE`.
+- **Errors:** `400 INVALID_SUPERVISOR` (`supervisorId` must reference an active supervisor in the same org).
 - **Response `200`:** `{ id, updatedAt }`
 
 #### `DELETE /api/users/[id]`
@@ -756,7 +764,7 @@ Permission: `backups:manage`. Snapshots all 13 org collections in a single D1 ba
 
 #### `POST /api/backups/history`
 Permission: `backups:manage`. Records a backup history row (`onConflictDoNothing`).
-- **Body:** `{ "backupId", "kind", "fileName", "sizeBytes"?: 0, "sha256"?: "", "recordCount"?: 0, "attachmentCount"?: 0, "schemaVersion"?: 5, "notes"?: string, "status"?: "completed" | "failed" | "in_progress" }`
+- **Body:** `{ "backupId", "kind", "fileName", "sizeBytes"?: 0, "sha256"?: "", "recordCount"?: 0, "attachmentCount"?: 0, "schemaVersion"?: 6, "notes"?: string, "status"?: "completed" | "failed" | "in_progress" }`
 - **Response `201`:** `{ "id": "..." }`
 
 #### `POST /api/backups/restore`
@@ -764,7 +772,7 @@ Permission: `backups:manage`. Idempotent, resumable, bounded-batch restore suppo
 - **Body:**
   - `batchId`: string (`1..120`)
   - `entityType`: `"sites" | "supervisors" | "tenders" | "approvals" | "bankGuarantees" | "payments" | "agreements" | "workOrders" | "completions" | "dailyUpdates"`
-  - `schemaVersion`?: integer (`1..5`)
+  - `schemaVersion`?: integer (`1..6`)
   - `sourceOrgId`?: string
   - `mode`: `"skip-existing"` (default) or `"merge"`
   - `records`: array of objects (max **100** per request)

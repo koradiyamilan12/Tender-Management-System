@@ -239,19 +239,8 @@ const configurations: Record<RecordModuleType, Configuration> = {
     fields: [
       {
         name: "workOrderId",
-        label: "Work Order",
-        type: "select",
+        label: "Work Order ID",
         required: true,
-        options: (ctx, values) => {
-          const selectedTenderId = asText(values.tenderId);
-          const list = selectedTenderId
-            ? ctx.workOrders.filter((w) => w.tenderId === selectedTenderId)
-            : ctx.workOrders;
-          return list.map((w) => ({
-            value: w.id,
-            label: `${w.workOrderId} — ${w.workOrderNumber}`,
-          }));
-        },
       },
       { name: "workOrderNumber", label: "Work Order Number", required: true },
       { name: "tenderId", label: "Tender", type: "select", required: true, options: tenderOptions },

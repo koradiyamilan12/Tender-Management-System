@@ -1,6 +1,6 @@
 import { and, eq, isNull, ne, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { documents } from "@/db/schema";
+import { documents, sdAgreements, workOrders } from "@/db/schema";
 import { requirePermission } from "@/server/auth/guards";
 import { ApiError, createRequestId, jsonError, jsonOk, parseJsonBody } from "@/server/http";
 import { mapDocument } from "@/server/repositories/mappers";
@@ -85,6 +85,38 @@ export async function DELETE(request: Request, context: { params: Promise<{ id: 
       .where(and(eq(documents.id, id), eq(documents.orgId, session.user.orgId), isNull(documents.deletedAt)))
       .get();
     if (!existing) throw new ApiError(404, "NOT_FOUND", "Document not found.");
+
+    // Block deletion while active business records still reference this document;
+    // unlink it from the agreement/work order first so no dangling references remain.
+    const [agreementRefs, workOrderRefs] = await db.batch([
+      db
+        .select({ count: sql<number>`count(*)` })
+        .from(sdAgreements)
+        .where(
+          and(
+            eq(sdAgreements.orgId, session.user.orgId),
+            eq(sdAgreements.documentId, existing.id),
+            isNull(sdAgreements.deletedAt),
+          ),
+        ),
+      db
+        .select({ count: sql<number>`count(*)` })
+        .from(workOrders)
+        .where(
+          and(
+            eq(workOrders.orgId, session.user.orgId),
+            eq(workOrders.documentId, existing.id),
+            isNull(workOrders.deletedAt),
+          ),
+        ),
+    ]);
+    if (Number(agreementRefs[0]?.count ?? 0) + Number(workOrderRefs[0]?.count ?? 0) > 0) {
+      throw new ApiError(
+        409,
+        "DOCUMENT_IN_USE",
+        "This document is linked to an active agreement or work order. Unlink it before deleting.",
+      );
+    }
 
     const now = new Date().toISOString();
     // Explicit pending_delete transition before R2 delete (scoped to orgId)

@@ -49,7 +49,7 @@
         {
           "binding": "DB",
           "database_name": "tenderflow-db",
-          "database_id": "9bb972fc-d509-4858-9813-2e80132dc9c7",
+          "database_id": "70f921cc-4fc9-4647-aedc-27428cff3458",
           "migrations_dir": "src/db/migrations"
         }
       ],

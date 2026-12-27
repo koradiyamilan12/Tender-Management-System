@@ -1,6 +1,6 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { users } from "@/db/schema";
+import { supervisors, users } from "@/db/schema";
 import { requirePermission } from "@/server/auth/guards";
 import { hashPassword } from "@/server/auth/password";
 import { revokeUserSessions } from "@/server/auth/session";
@@ -42,6 +42,23 @@ export async function PATCH(
     }
     if (existing.id === session.user.id && body.role && body.role !== "Administrator") {
       throw new ApiError(400, "SELF_DEMOTE", "You cannot remove your own Administrator role.");
+    }
+
+    if (body.supervisorId) {
+      const supervisor = await db
+        .select({ id: supervisors.id })
+        .from(supervisors)
+        .where(
+          and(
+            eq(supervisors.orgId, session.user.orgId),
+            eq(supervisors.id, body.supervisorId),
+            isNull(supervisors.deletedAt),
+          ),
+        )
+        .get();
+      if (!supervisor) {
+        throw new ApiError(400, "INVALID_SUPERVISOR", "Linked supervisor does not exist in this organization.");
+      }
     }
 
     const now = new Date().toISOString();

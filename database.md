@@ -1,12 +1,12 @@
-# TenderFlow Database Reference (Schema v5)
+# TenderFlow Database Reference (Schema v6)
 
 ## Overview
 
 - **Database:** SQLite hosted on Cloudflare D1 (`DB` binding in `wrangler.jsonc`).
-- **ORM / Migrations:** Drizzle ORM (`src/db/schema/`) + forward SQL migrations (`src/db/migrations/0000`–`0004`).
+- **ORM / Migrations:** Drizzle ORM (`src/db/schema/`) + forward SQL migrations (`src/db/migrations/0000`–`0005`).
 - **Document Storage:** Cloudflare R2 (`DOCUMENTS` binding) stores file binaries; D1 stores metadata and unique `object_key`.
-- **Tables:** 21 normalized relational tables.
-- **Schema Version:** `CURRENT_SCHEMA_VERSION = 5` (`src/lib/app-info.ts`).
+- **Tables:** 22 normalized relational tables.
+- **Schema Version:** `CURRENT_SCHEMA_VERSION = 6` (`src/lib/app-info.ts`).
 - **Local Verification Suite:** `node scripts/verify-db-redesign.mjs` (isolated in-memory SQLite).
 
 ## Key Guarantees (Added in Migration `0004_redesign_integrity.sql`)
@@ -39,6 +39,12 @@
    - All active list/filter indexes are partial (`WHERE deleted_at IS NULL`) and include `id` as the final tie-breaker key.
    - `notif_org_unread_idx (org_id, created_at) WHERE read = 0` provides a covering index for unread badge counts.
 
+## Changes in Migration `0005_notification_read_state.sql` (Schema v6)
+
+- **New table `notification_user_state`:** per-user read state for notifications, keyed `(org_id, notification_id, user_id)` with composite FKs to `notifications(org_id, id)` and `users(org_id, id)` (`ON DELETE CASCADE`).
+- **New unique index `notif_org_id_uq`** on `notifications(org_id, id)` — parent key for the composite FK.
+- Broadcast notifications (`notifications.user_id IS NULL`) are now read/unread **per user**; the legacy `notifications.read` flag remains as a fallback for users without a state row. Targeted notifications (`user_id` set) are visible only to that user. Additive only — no existing rows are modified and no data migration is required.
+
 ## Tables Summary
 
 | Group | Table | Key Unique / FK Rules |
@@ -58,7 +64,8 @@
 | Execution | `work_completions` | UQ `(org_id, completion_id)`, FKs to `tenders` & `work_orders` |
 | Execution | `daily_updates` | UQ `(org_id, report_id)`, FKs to `supervisors`, `sites` & `work_orders` |
 | System | `documents` | UQ `(org_id, id)`, UQ `(org_id, document_id)`, partial UQ `object_key`, FK to `tenders` |
-| System | `notifications` | UQ `(org_id, notification_id)`, FK to `tenders`, partial unread index |
+| System | `notifications` | UQ `(org_id, notification_id)`, UQ `(org_id, id)`, FK to `tenders`, partial unread index |
+| System | `notification_user_state` | PK `(org_id, notification_id, user_id)`; composite FKs → `notifications`, `users` `CASCADE` |
 | System | `audit_logs` | Append-only; `(org_id, created_at, id)`, `(org_id, record_id, created_at)` |
 | System | `settings` | UQ `(org_id, key)` |
 | System | `backup_history` | UQ `(org_id, backup_id)`, non-negative count/size checks |
@@ -77,3 +84,7 @@
    - `npm run cf:deploy:prod`
 5. **Post-deploy smoke checks:** `/api/health`, sign in, `/dashboard`, `/tenders`, tender workflow gate, payment verify, document upload/preview/delete, backup export.
 6. **Recovery:** Use D1 Time Travel (`wrangler d1 time-travel restore`) or `backup-pre-0004.sql` if needed.
+
+### Migration `0005` notes
+
+`0005_notification_read_state.sql` is purely additive (one new table + one unique index). No preflight data audit is required; it cannot fail on existing data. Apply with the same command: `npx wrangler d1 migrations apply DB --remote --env production` (explicit approval required).

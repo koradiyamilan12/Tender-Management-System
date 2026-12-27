@@ -10,7 +10,7 @@ Google Drive synchronization, Dexie/IndexedDB browser databases, client-side syn
 
 - **Framework:** Next.js 15.5 (App Router), React 19, TypeScript (strict mode)
 - **Runtime:** Cloudflare Workers via `@opennextjs/cloudflare`
-- **Database:** Cloudflare D1 (SQLite) with Drizzle ORM — 21 normalized tables across 5 additive SQL migrations (`src/db/schema/*`, `src/db/migrations/0000`–`0004`), schema v5 with composite tenant-scoped FKs and append-only audit/approval history. See [`database.md`](./database.md) for the full schema reference.
+- **Database:** Cloudflare D1 (SQLite) with Drizzle ORM — 21 normalized tables across 5 additive SQL migrations (`src/db/schema/*`, `src/db/migrations/0000`–`0004`), schema v5 with composite tenant-scoped FKs and append-only audit/approval history. See [`database.md`](./database.md) for the full schema reference and [`db.md`](./db.md) for the column-level table reference.
 - **Document Storage:** Private Cloudflare R2 bucket (`DOCUMENTS`) with streamed downloads, SHA-256 checksums, and `Cache-Control: private, no-store`
 - **Auth & Security:** Server-side D1 sessions (`tf_session` HttpOnly/SameSite/Secure cookie), PBKDF2-SHA256 (100,000 iterations), CSRF double-submit + Origin validation, D1-backed login throttling, server-enforced RBAC & organization isolation
 - **Exports & Archives:** Dynamic client-side imports for `jspdf`, `docx`, `xlsx`, `jszip`, and `cmdk`; verified ZIP cloud backups assembled in browser memory

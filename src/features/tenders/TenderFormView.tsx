@@ -146,6 +146,14 @@ export function TenderFormView({ tender }: { tender?: Tender }) {
           ? sites.find((item) => item.id === tender.siteId)
           : undefined);
       const supervisor = supervisors.find((item) => item.id === formValues.supervisorId);
+      // Only inherit the previous site/supervisor snapshot fields when the same
+      // site name or supervisor selection is still in place; otherwise the old
+      // snapshot would go stale next to the new (or cleared) link.
+      const sameSiteName = Boolean(
+        tender &&
+          tender.siteName.trim().toLowerCase() === trimmedSiteName.toLowerCase(),
+      );
+      const supervisorSelected = formValues.supervisorId.trim().length > 0;
 
       const payload = {
         tenderId: formValues.tenderId.trim(),
@@ -173,15 +181,17 @@ export function TenderFormView({ tender }: { tender?: Tender }) {
             ? tender.siteId
             : null),
         siteName: site?.name ?? trimmedSiteName,
-        siteAddress: site?.address ?? tender?.siteAddress ?? "",
+        siteAddress: site?.address ?? (sameSiteName ? (tender?.siteAddress ?? "") : ""),
         district: formValues.district.trim(),
         taluka: formValues.taluka ?? "",
-        city: site?.city ?? tender?.city ?? "",
-        state: site?.state ?? tender?.state ?? "Gujarat",
-        pinCode: site?.pinCode ?? tender?.pinCode ?? "",
+        city: site?.city ?? (sameSiteName ? (tender?.city ?? "") : ""),
+        state: site?.state ?? (sameSiteName ? (tender?.state ?? "Gujarat") : "Gujarat"),
+        pinCode: site?.pinCode ?? (sameSiteName ? (tender?.pinCode ?? "") : ""),
         supervisorId: supervisor?.id ?? (formValues.supervisorId.trim() || null),
-        supervisorName: supervisor?.name ?? tender?.supervisorName ?? "",
-        siteContact: supervisor?.mobile ?? tender?.siteContact ?? "",
+        supervisorName:
+          supervisor?.name ?? (supervisorSelected ? (tender?.supervisorName ?? "") : ""),
+        siteContact:
+          supervisor?.mobile ?? (supervisorSelected ? (tender?.siteContact ?? "") : ""),
         assignedEmployee: formValues.assignedEmployee.trim(),
         notes: formValues.notes ?? "",
         internalRemarks: tender?.internalRemarks ?? "",

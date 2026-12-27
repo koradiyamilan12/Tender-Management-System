@@ -15,7 +15,8 @@ const PAGE_SIZE = 30;
 export function NotificationsView() {
   const { data: notices, loading, error, reload } = useNotificationsData();
   const user = useAppStore((s) => s.user);
-  const canWrite = user?.role !== "Viewer";
+  // Every signed-in user may mark their own notifications read/unread.
+  const canMarkRead = user !== null;
   const mark = useAppStore((s) => s.markNotification);
   const markAll = useAppStore((s) => s.markAllNotificationsRead);
   const [markingAll, setMarkingAll] = useState(false);
@@ -45,7 +46,7 @@ export function NotificationsView() {
         title="Notifications"
         description="Alerts about deadlines, approvals, and payments that need your attention."
         actions={
-          canWrite ? (
+          canMarkRead ? (
             <Button
               variant="secondary"
               loading={markingAll}
@@ -113,7 +114,7 @@ export function NotificationsView() {
                   <Link
                     href={item.tenderId ? `/tenders/${item.tenderId}` : "/notifications"}
                     onClick={() => {
-                      if (canWrite && !item.read) {
+                      if (canMarkRead && !item.read) {
                         void mark(item.id, true).catch(() => {});
                       }
                     }}
@@ -126,7 +127,7 @@ export function NotificationsView() {
                     {item.read ? "Read" : "Unread"}
                   </span>
                 </div>
-                {canWrite && !item.read && (
+                {canMarkRead && !item.read && (
                   <Button
                     size="sm"
                     onClick={() => {

@@ -4,11 +4,12 @@ import {
   foreignKey,
   index,
   integer,
+  primaryKey,
   sqliteTable,
   text,
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
-import { organizations } from "./auth";
+import { organizations, users } from "./auth";
 import { tenders } from "./tenders";
 
 export const documents = sqliteTable(
@@ -116,6 +117,7 @@ export const notifications = sqliteTable(
   },
   (table) => [
     uniqueIndex("notif_org_notif_id_uq").on(table.orgId, table.notificationId),
+    uniqueIndex("notif_org_id_uq").on(table.orgId, table.id),
     foreignKey({
       name: "notif_org_tender_fk",
       columns: [table.orgId, table.tenderId],
@@ -134,6 +136,38 @@ export const notifications = sqliteTable(
       sql`${table.kind} IN ('deadline','approval','payment','agreement','work')`,
     ),
     check("notif_read_chk", sql`${table.read} IN (0, 1)`),
+  ],
+);
+
+/**
+ * Per-user read state for notifications. Broadcast rows (notifications.user_id IS NULL)
+ * are visible to every org user; a row here overrides the legacy notifications.read flag
+ * for that specific user. Targeted rows (user_id set) are visible only to that user.
+ */
+export const notificationUserState = sqliteTable(
+  "notification_user_state",
+  {
+    orgId: text("org_id").notNull(),
+    notificationId: text("notification_id").notNull(),
+    userId: text("user_id").notNull(),
+    read: integer("read", { mode: "boolean" }).notNull().default(false),
+    readAt: text("read_at"),
+    createdAt: text("created_at").notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.orgId, table.notificationId, table.userId] }),
+    foreignKey({
+      name: "notif_state_org_notif_fk",
+      columns: [table.orgId, table.notificationId],
+      foreignColumns: [notifications.orgId, notifications.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "notif_state_org_user_fk",
+      columns: [table.orgId, table.userId],
+      foreignColumns: [users.orgId, users.id],
+    }).onDelete("cascade"),
+    check("notif_state_read_chk", sql`${table.read} IN (0, 1)`),
   ],
 );
 

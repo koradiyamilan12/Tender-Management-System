@@ -250,6 +250,19 @@ export async function PATCH(
     const siteRow = siteRows[0] ?? null;
     const supervisorRow = supervisorRows[0] ?? null;
 
+    // siteId/supervisorId are nullable links: an explicit null/"" clears them,
+    // while an omitted field preserves the existing link. Snapshot columns
+    // (address/contact/name) follow the link only when it actually changes so
+    // edits never leave stale site/supervisor details behind.
+    const nextSiteId =
+      body.siteId === undefined ? existing.siteId : (siteRow?.id ?? null);
+    const siteChanged = nextSiteId !== existing.siteId;
+    const nextSupervisorId =
+      body.supervisorId === undefined
+        ? existing.supervisorId
+        : (supervisorRow?.id ?? null);
+    const supervisorChanged = nextSupervisorId !== existing.supervisorId;
+
     // Critical invariant: editing a progressed tender NEVER resets its workflowStage or status.
     const canSubmitFromDraft = existing.workflowStage === "Draft" && Boolean(body.submit);
     const nextStatus = canSubmitFromDraft ? "Submitted" : existing.status;
@@ -280,17 +293,21 @@ export async function PATCH(
       validityDays: body.validityDays,
       paymentMode: body.paymentMode,
       financialRemarks: body.financialRemarks,
-      siteId: siteRow?.id ?? existing.siteId,
+      siteId: nextSiteId,
       siteName: siteRow?.name ?? body.siteName,
-      siteAddress: siteRow?.address ?? existing.siteAddress,
+      siteAddress: siteRow?.address ?? (siteChanged ? body.siteAddress : existing.siteAddress),
       district: body.district,
       taluka: body.taluka,
-      city: siteRow?.city ?? existing.city,
-      state: siteRow?.state ?? existing.state,
-      pinCode: siteRow?.pinCode ?? existing.pinCode,
-      supervisorId: supervisorRow?.id ?? existing.supervisorId,
-      supervisorName: supervisorRow?.name ?? body.supervisorName,
-      siteContact: supervisorRow?.mobile ?? existing.siteContact,
+      city: siteRow?.city ?? (siteChanged ? body.city : existing.city),
+      state: siteRow?.state ?? (siteChanged ? body.state : existing.state),
+      pinCode: siteRow?.pinCode ?? (siteChanged ? body.pinCode : existing.pinCode),
+      supervisorId: nextSupervisorId,
+      supervisorName:
+        supervisorRow?.name ??
+        (supervisorChanged ? body.supervisorName : existing.supervisorName),
+      siteContact:
+        supervisorRow?.mobile ??
+        (supervisorChanged ? body.siteContact : existing.siteContact),
       assignedEmployee: body.assignedEmployee,
       notes: body.notes,
       internalRemarks: body.internalRemarks,

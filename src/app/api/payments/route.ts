@@ -86,6 +86,13 @@ export async function POST(request: Request) {
       .where(and(eq(tenders.id, body.tenderId), eq(tenders.orgId, orgId), isNull(tenders.deletedAt)))
       .get();
     if (!tender) throw new ApiError(404, "TENDER_NOT_FOUND", "Linked tender does not exist.");
+    if (body.paymentStatus === "Verified") {
+      throw new ApiError(
+        400,
+        "INVALID_STATUS",
+        "Payments cannot be created as Verified; use the payment verification endpoint.",
+      );
+    }
 
     // Payment creation cannot self-verify; only explicit verify action sets Verified.
     const now = new Date().toISOString();

@@ -1,6 +1,6 @@
 import { and, desc, eq, isNull, like, or, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { auditLogs, dailyUpdates, sites, supervisors, workOrders } from "@/db/schema";
+import { auditLogs, dailyUpdates, sites, supervisors, tenders, workOrders } from "@/db/schema";
 import { requirePermission } from "@/server/auth/guards";
 import { isSupervisorScoped } from "@/server/auth/permissions";
 import { ApiError, createRequestId, jsonError, jsonOk, parseJsonBody } from "@/server/http";
@@ -11,6 +11,19 @@ import { buildAuditEntry } from "@/server/services/audit";
 import { dailyUpdateInputSchema, paginationQuerySchema } from "@/server/validation/schemas";
 
 export const dynamic = "force-dynamic";
+
+/**
+ * A work order inherits its site from its tender. The daily update's site must
+ * match: compare tender.site_id when set, otherwise fall back to the tender's
+ * free-text site name vs the selected site's name.
+ */
+function workOrderSiteMismatch(
+  wo: { tenderSiteId: string | null; tenderSiteName: string | null },
+  site: { id: string; name: string },
+): boolean {
+  if (wo.tenderSiteId) return wo.tenderSiteId !== site.id;
+  return (wo.tenderSiteName ?? "").trim().toLowerCase() !== site.name.trim().toLowerCase();
+}
 
 export async function GET(request: Request) {
   const requestId = createRequestId(request);
@@ -138,8 +151,17 @@ export async function POST(request: Request) {
         .limit(1),
       body.workOrderId
         ? db
-            .select({ id: workOrders.id, workOrderNumber: workOrders.workOrderNumber })
+            .select({
+              id: workOrders.id,
+              workOrderNumber: workOrders.workOrderNumber,
+              tenderSiteId: tenders.siteId,
+              tenderSiteName: tenders.siteName,
+            })
             .from(workOrders)
+            .innerJoin(
+              tenders,
+              and(eq(tenders.orgId, workOrders.orgId), eq(tenders.id, workOrders.tenderId)),
+            )
             .where(
               and(
                 eq(workOrders.id, body.workOrderId),
@@ -149,8 +171,17 @@ export async function POST(request: Request) {
             )
             .limit(1)
         : db
-            .select({ id: workOrders.id, workOrderNumber: workOrders.workOrderNumber })
+            .select({
+              id: workOrders.id,
+              workOrderNumber: workOrders.workOrderNumber,
+              tenderSiteId: tenders.siteId,
+              tenderSiteName: tenders.siteName,
+            })
             .from(workOrders)
+            .innerJoin(
+              tenders,
+              and(eq(tenders.orgId, workOrders.orgId), eq(tenders.id, workOrders.tenderId)),
+            )
             .where(sql`0`),
     ]);
 
@@ -162,6 +193,13 @@ export async function POST(request: Request) {
     }
     if (body.workOrderId && !wo) {
       throw new ApiError(400, "INVALID_WORK_ORDER", "Selected work order does not exist or is inactive.");
+    }
+    if (wo && workOrderSiteMismatch(wo, site)) {
+      throw new ApiError(
+        400,
+        "WORK_ORDER_SITE_MISMATCH",
+        "Selected work order belongs to a different site than this daily update.",
+      );
     }
 
     const now = new Date().toISOString();

@@ -1438,7 +1438,7 @@ label.raised-box:active {
   height: 18px;
 }
 
-/* Inputs & Forms — Readable 16px text & 48px height */
+/* Inputs & Forms — Readable 16px text & 48px height, raised tactile button style without changing color */
 .input,
 .select,
 .textarea {
@@ -1446,12 +1446,27 @@ label.raised-box:active {
   min-height: var(--control-height);
   padding: 0 14px;
   border: 1px solid var(--input);
+  border-top-color: var(--border);
   border-radius: var(--radius-md);
-  background: var(--input-background);
+  background-color: var(--input-background);
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.72) 0%,
+    transparent 52%,
+    rgba(15, 23, 42, 0.045) 100%
+  );
   color: var(--foreground);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    inset 0 -1px 0 rgba(15, 23, 42, 0.08),
+    0 2px 0 var(--border-strong),
+    0 4px 10px rgba(23, 32, 51, 0.12);
   font-size: var(--text-input);
   line-height: 1.45;
-  transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+  transition:
+    border-color var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-fast) var(--ease-standard),
+    background-color var(--duration-fast) var(--ease-standard);
 }
 
 .input::placeholder,
@@ -1464,6 +1479,12 @@ label.raised-box:active {
 .select:hover:not(:focus):not(:disabled),
 .textarea:hover:not(:focus):not(:disabled) {
   border-color: var(--muted-foreground);
+  border-top-color: var(--border);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -1px 0 rgba(15, 23, 42, 0.06),
+    0 3px 0 var(--border-strong),
+    0 6px 14px rgba(23, 32, 51, 0.14);
 }
 
 .input:focus,
@@ -1471,16 +1492,86 @@ label.raised-box:active {
 .textarea:focus {
   outline: none;
   border-color: var(--ring);
-  box-shadow: 0 0 0 3px var(--ring-soft);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    inset 0 -1px 0 rgba(15, 23, 42, 0.08),
+    0 2px 0 var(--border-strong),
+    0 0 0 3px var(--ring-soft);
 }
 
 .input:disabled,
 .select:disabled,
 .textarea:disabled {
-  background: var(--muted);
+  background-color: var(--muted);
+  background-image: none;
+  border-color: var(--input);
   color: var(--text-disabled);
+  box-shadow: none;
   cursor: not-allowed;
   opacity: 0.72;
+}
+
+.dark .input,
+:root[data-theme="dark"] .input,
+.dark .select,
+:root[data-theme="dark"] .select,
+.dark .textarea,
+:root[data-theme="dark"] .textarea {
+  border-color: var(--input);
+  border-top-color: #525252;
+  background-color: var(--input-background);
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.055) 0%,
+    transparent 52%,
+    rgba(0, 0, 0, 0.32) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.55),
+    0 2px 0 #2a2a2a,
+    0 4px 10px rgba(0, 0, 0, 0.45);
+}
+
+.dark .input:hover:not(:focus):not(:disabled),
+:root[data-theme="dark"] .input:hover:not(:focus):not(:disabled),
+.dark .select:hover:not(:focus):not(:disabled),
+:root[data-theme="dark"] .select:hover:not(:focus):not(:disabled),
+.dark .textarea:hover:not(:focus):not(:disabled),
+:root[data-theme="dark"] .textarea:hover:not(:focus):not(:disabled) {
+  border-color: var(--muted-foreground);
+  border-top-color: #666666;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.45),
+    0 3px 0 #333333,
+    0 6px 14px rgba(0, 0, 0, 0.55);
+}
+
+.dark .input:focus,
+:root[data-theme="dark"] .input:focus,
+.dark .select:focus,
+:root[data-theme="dark"] .select:focus,
+.dark .textarea:focus,
+:root[data-theme="dark"] .textarea:focus {
+  border-color: var(--ring);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.5),
+    0 2px 0 #2a2a2a,
+    0 0 0 3px var(--ring-soft);
+}
+
+.dark .input:disabled,
+:root[data-theme="dark"] .input:disabled,
+.dark .select:disabled,
+:root[data-theme="dark"] .select:disabled,
+.dark .textarea:disabled,
+:root[data-theme="dark"] .textarea:disabled {
+  background-color: var(--muted);
+  background-image: none;
+  border-color: var(--input);
+  box-shadow: none;
 }
 
 .textarea {
@@ -1494,6 +1585,20 @@ label.raised-box:active {
   appearance: none;
   padding-right: 40px;
   border-radius: var(--radius-lg);
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 15 5 5 5-5'/%3E%3Cpath d='m7 9 5-5 5 5'/%3E%3C/svg%3E"),
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.72) 0%,
+      transparent 52%,
+      rgba(15, 23, 42, 0.045) 100%
+    );
+  background-position: calc(100% - 12px) 50%, 0 0;
+  background-repeat: no-repeat, no-repeat;
+  background-size: 16px 16px, 100% 100%;
+}
+
+.select:disabled {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 15 5 5 5-5'/%3E%3Cpath d='m7 9 5-5 5 5'/%3E%3C/svg%3E");
   background-position: calc(100% - 12px) 50%;
   background-repeat: no-repeat;
@@ -2398,7 +2503,25 @@ label.raised-box:active {
 
 .dark .select,
 :root[data-theme="dark"] .select {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23a3a3a3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 15 5 5 5-5'/%3E%3Cpath d='m7 9 5-5 5 5'/%3E%3C/svg%3E"),
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.055) 0%,
+      transparent 52%,
+      rgba(0, 0, 0, 0.32) 100%
+    );
+  background-position: calc(100% - 12px) 50%, 0 0;
+  background-repeat: no-repeat, no-repeat;
+  background-size: 16px 16px, 100% 100%;
+}
+
+.dark .select:disabled,
+:root[data-theme="dark"] .select:disabled {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23a3a3a3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 15 5 5 5-5'/%3E%3Cpath d='m7 9 5-5 5 5'/%3E%3C/svg%3E");
+  background-position: calc(100% - 12px) 50%;
+  background-repeat: no-repeat;
+  background-size: 16px 16px;
 }
 
 .dark .select option,
@@ -4554,7 +4677,7 @@ button.stat-card:focus-visible,
 
 @media print {
   aside, header, .no-print, .app-banner, .skip-link, .mobile-bottom-nav { display: none !important; }
-  html, body, .panel, .tf-card, .stat-card, .stat-icon, .raised-box, .detail-hero, .notice, .tender-form-intro, .conflict-card, .conflict-pre, .hydration-card, .calendar-event, .agenda-event, .filter-chip, .empty-icon-wrap, .tf-dropzone, .data-table-wrap, .data-table, .data-table thead th, .data-table tbody td {
+  html, body, .panel, .tf-card, .stat-card, .stat-icon, .raised-box, .detail-hero, .notice, .tender-form-intro, .conflict-card, .conflict-pre, .hydration-card, .calendar-event, .agenda-event, .filter-chip, .empty-icon-wrap, .tf-dropzone, .input, .select, .textarea, .data-table-wrap, .data-table, .data-table thead th, .data-table tbody td {
     background: #ffffff !important;
     background-image: none !important;
     color: #111111 !important;
