@@ -407,6 +407,11 @@
     line-height: 1.55;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     overflow-x: clip;
+    user-select: none;
+  }
+
+  input, textarea, [contenteditable="true"] {
+    user-select: text;
   }
 
   h1, h2, h3, h4 {

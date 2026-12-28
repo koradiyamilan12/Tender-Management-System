@@ -475,6 +475,7 @@ export function SupervisorUpdatesView() {
               <Select
                 value={draft.workOrderId}
                 onChange={(value) => setDraft({ ...draft, workOrderId: value })}
+                placeholder="Select work order"
                 options={[
                   { value: "", label: "No work order selected" },
                   ...workOrders.map((item) => ({
@@ -492,6 +493,7 @@ export function SupervisorUpdatesView() {
                 max="100"
                 step="1"
                 required
+                placeholder="0–100"
                 value={draft.progressPercent}
                 onChange={(event) =>
                   setDraft({ ...draft, progressPercent: event.target.value })
@@ -505,6 +507,7 @@ export function SupervisorUpdatesView() {
                 min="0"
                 step="1"
                 required
+                placeholder="Number of workers"
                 value={draft.workersPresent}
                 onChange={(event) =>
                   setDraft({ ...draft, workersPresent: event.target.value })
@@ -521,6 +524,7 @@ export function SupervisorUpdatesView() {
                     status: value as UpdateDraft["status"],
                   })
                 }
+                placeholder="Select status"
                 options={[
                   { value: "On Track", label: "On Track" },
                   { value: "Delayed", label: "Delayed" },
@@ -535,6 +539,7 @@ export function SupervisorUpdatesView() {
                 min="0"
                 step="1"
                 required
+                placeholder="Number of incidents"
                 value={draft.safetyIncidents}
                 onChange={(event) =>
                   setDraft({ ...draft, safetyIncidents: event.target.value })

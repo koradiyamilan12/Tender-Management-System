@@ -22,7 +22,12 @@
       "Exec(cat)",
       "Exec(npm ls)",
       "Exec(tail)",
-      "Exec(xargs)"
+      "Exec(xargs)",
+      "Exec(fd)",
+      "Exec(BASE_URL=http://localhost:3000 node)",
+      "Exec(timeout)",
+      "Exec(awk)",
+      "Exec(sqlite3)"
     ]
   }
 }

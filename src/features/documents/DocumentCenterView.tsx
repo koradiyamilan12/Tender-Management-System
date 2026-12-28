@@ -339,6 +339,7 @@ export function DocumentCenterView() {
               <FormField label="Document Title" required>
                 <input
                   className="input"
+                  placeholder="Enter document title"
                   value={renameTitle}
                   onChange={(e) => setRenameTitle(e.target.value)}
                   required
@@ -347,6 +348,7 @@ export function DocumentCenterView() {
               <FormField label="File Name" required>
                 <input
                   className="input"
+                  placeholder="Enter file name"
                   value={renameFileName}
                   onChange={(e) => setRenameFileName(e.target.value)}
                   required

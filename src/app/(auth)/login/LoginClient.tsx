@@ -232,6 +232,7 @@ export function LoginClient() {
                     id="login-password"
                     type={showPassword ? "text" : "password"}
                     autoComplete="current-password"
+                    placeholder="Enter your password"
                     className="input with-leading-icon with-trailing-icon"
                     aria-invalid={Boolean(errors.password) || undefined}
                     {...register("password")}

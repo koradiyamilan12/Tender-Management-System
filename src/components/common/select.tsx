@@ -38,7 +38,7 @@ export function Select({
   onChange,
   onBlur,
   options,
-  placeholder,
+  placeholder = "Select an option…",
   disabled = false,
   required = false,
   className,

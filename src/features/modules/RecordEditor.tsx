@@ -90,6 +90,7 @@ export function RecordEditor({
   entity?: AnyEntity;
   onSave: (values: FormValues) => void | Promise<void>;
 }) {
+  "use no memo";
   const [saving, setSaving] = useState(false);
   const schema = useMemo(() => buildZodSchema(config), [config]);
   const methods = useForm<FormValues>({

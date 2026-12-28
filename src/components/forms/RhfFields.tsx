@@ -29,6 +29,7 @@ export function RhfInput({
   min?: string | number;
   max?: string | number;
 }) {
+  "use no memo";
   const inputId = useId();
   const {
     control,
@@ -71,7 +72,7 @@ export function RhfInput({
           id={inputId}
           className="input"
           type={type}
-          placeholder={placeholder}
+          placeholder={placeholder ?? `Enter ${label}`}
           readOnly={readOnly}
           step={step}
           min={min}
@@ -97,6 +98,7 @@ export function RhfTextArea({
   placeholder?: string;
   hint?: string;
 }) {
+  "use no memo";
   const inputId = useId();
   const {
     register,
@@ -116,7 +118,7 @@ export function RhfTextArea({
       <textarea
         id={inputId}
         className="textarea"
-        placeholder={placeholder}
+        placeholder={placeholder ?? `Enter ${label}`}
         aria-invalid={Boolean(errorText) || undefined}
         {...register(name)}
       />
@@ -139,6 +141,7 @@ export function RhfSelect({
   placeholder?: string;
   hint?: string;
 }) {
+  "use no memo";
   const inputId = useId();
   const {
     control,
