@@ -11,6 +11,7 @@ import {
   Pencil,
   Trash2,
   Upload,
+  FilePlus,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
@@ -97,6 +98,7 @@ export function DocumentCenterView() {
   const [renameFileName, setRenameFileName] = useState("");
   const [uploadOpen, setUploadOpen] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const [generatorOpen, setGeneratorOpen] = useState(false);
   const registerUnsavedGuard = usePwaStore((s) => s.registerUnsavedGuard);
 
   useEffect(() => {
@@ -311,14 +313,19 @@ export function DocumentCenterView() {
         description="Upload, preview, rename, and generate documents for tenders. Files are stored securely in private storage."
         actions={
           canMutate ? (
-            <Button variant="primary" onClick={() => setUploadOpen(true)}>
-              <Upload /> Upload File
-            </Button>
+            <div className="flex gap-2">
+              <Button variant="success" onClick={() => setGeneratorOpen(true)}>
+                <FilePlus /> Generate Document
+              </Button>
+              <Button variant="primary" onClick={() => setUploadOpen(true)}>
+                <Upload /> Upload File
+              </Button>
+            </div>
           ) : undefined
         }
       />
 
-      {uploadOpen ? (
+      {uploadOpen && (
         <UploadDialog
           onClose={() => setUploadOpen(false)}
           progress={uploadProgress}
@@ -329,10 +336,23 @@ export function DocumentCenterView() {
           }))}
           onUpload={handleUploadNew}
         />
-      ) : renameTarget ? (
-        <Panel
+      )}
+
+      {generatorOpen && (
+        <DocumentGenerator
+          tenders={tenders}
+          onGenerated={saveGeneratedDoc}
+          open={generatorOpen}
+          onOpenChange={setGeneratorOpen}
+        />
+      )}
+
+      {renameTarget && (
+        <AppDialog
+          open={Boolean(renameTarget)}
+          onOpenChange={() => setRenameTarget(null)}
           title="Rename document"
-          subtitle="Change the title shown in the list and the file name used when downloading."
+          description="Change the title shown in the list and the file name used when downloading."
         >
           <form onSubmit={handleRenameSubmit}>
             <div className="form-grid one">
@@ -364,15 +384,10 @@ export function DocumentCenterView() {
               </Button>
             </div>
           </form>
-        </Panel>
-      ) : (
-      <div className="two-column" style={{ marginTop: 0 }}>
-        <DocumentGenerator
-          tenders={tenders}
-          onGenerated={async (tenderId, type, blob, fileName, mimeType) => {
-            await saveGeneratedDoc(tenderId, type, blob, fileName, mimeType);
-          }}
-        />
+        </AppDialog>
+      )}
+
+      {!uploadOpen && !generatorOpen && !renameTarget && (
         <Panel
           title="Document Register"
           subtitle={`${total} document${total === 1 ? "" : "s"} · ${formatBytes(totalBytes)} stored`}
@@ -636,7 +651,6 @@ export function DocumentCenterView() {
             />
           )}
         </Panel>
-      </div>
       )}
 
       <AppDialog
@@ -710,6 +724,8 @@ const generatorSchema = z.object({
 function DocumentGenerator({
   tenders,
   onGenerated,
+  open,
+  onOpenChange,
 }: {
   tenders: Tender[];
   onGenerated: (
@@ -719,6 +735,8 @@ function DocumentGenerator({
     fileName: string,
     mimeType: string,
   ) => Promise<void>;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }) {
   const [preview, setPreview] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -758,6 +776,7 @@ function DocumentGenerator({
       saveBlob(blob, fileName);
       await onGenerated(tender.id, values.type, blob, fileName, XLSX_MIME);
       toast.success("Draft Excel document generated and saved to the Document Center.");
+      onOpenChange(false);
     } catch (err) {
       toast.error(formatErrorForUser(err));
     } finally {
@@ -766,9 +785,11 @@ function DocumentGenerator({
   };
 
   return (
-    <Panel
+    <AppDialog
+      open={open}
+      onOpenChange={onOpenChange}
       title="Generate Draft Document"
-      subtitle="Creates a formatted Excel draft and saves it here. Drafts still need review and signatures before use."
+      description="Creates a formatted Excel draft and saves it here. Drafts still need review and signatures before use."
     >
       <FormProvider {...methods}>
         <form onSubmit={methods.handleSubmit((vals) => void handleGenerate(vals))} noValidate>
@@ -817,7 +838,7 @@ function DocumentGenerator({
           )}
         </form>
       </FormProvider>
-    </Panel>
+    </AppDialog>
   );
 }
 

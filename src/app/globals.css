@@ -100,7 +100,7 @@
   --text-helper: 0.875rem;          /* 14px */
   --text-badge: 0.875rem;           /* 14px */
   --text-meta: 0.875rem;            /* 14px */
-  --text-kpi: clamp(2.125rem, 2.5vw, 2.75rem); /* 34px–44px */
+  --text-kpi: clamp(1.5rem, 2vw, 2rem); /* 24px–32px */
 
   /* Layout Dimensions */
   --header-height: 68px;
@@ -158,7 +158,7 @@
   --sidebar-hover: #eef2f6;
   --sidebar-active: #eff6ff;
   --sidebar-active-border: #bfdbfe;
-  --sidebar-active-fg: #1d4ed8;
+  --sidebar-active-fg: #2563eb;
   --sidebar-border: #dce3ec;
 
   --table-header: #f1f5f9;
@@ -298,7 +298,7 @@
   --sidebar-hover: #171717;
   --sidebar-active: #262626;
   --sidebar-active-border: #333333;
-  --sidebar-active-fg: #fafafa;
+  --sidebar-active-fg: #3b82f6;
   --sidebar-border: #2a2a2a;
 
   --table-header: #171717;
@@ -2732,6 +2732,10 @@ label.raised-box:active {
   grid-template-columns: 2fr 1fr 1fr;
 }
 
+.filter-grid.cols-4 {
+  grid-template-columns: 2fr 1fr 1fr 1fr;
+}
+
 /* Data Tables — Comfortable spacing & readable 16px content */
 .data-table-wrap {
   max-width: 100%;
@@ -3411,7 +3415,7 @@ button.stat-card:focus-visible,
   flex: 0 0 40px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
-  color: var(--muted-foreground);
+  color: var(--danger-fg);
 }
 
 .dialog-close:disabled {
@@ -4658,7 +4662,7 @@ button.stat-card:focus-visible,
   .panel-body { padding: var(--space-5); }
   .page-header { flex-direction: column; align-items: stretch; margin-bottom: var(--space-5); }
   .page-title { font-size: 26px; }
-  .form-grid, .form-grid.two, .filter-grid, .filter-grid.cols-3, .calendar-filters, .key-values, .conflict-grid {
+  .form-grid, .form-grid.two, .filter-grid, .filter-grid.cols-3, .filter-grid.cols-4, .calendar-filters, .key-values, .conflict-grid {
     grid-template-columns: 1fr;
   }
   .detail-hero { flex-direction: column; padding: var(--space-5); }
@@ -4668,6 +4672,14 @@ button.stat-card:focus-visible,
   .agenda-day { grid-template-columns: 64px minmax(0, 1fr); }
   .btn { min-height: 44px; }
   .compact-icon { width: 40px; height: 40px; flex: 0 0 40px; }
+}
+
+@media (max-width: 480px) {
+  .header-actions { flex-direction: column; gap: var(--space-2); }
+  .header-actions button { width: 100%; }
+  .filter-grid { gap: var(--space-2); }
+  .panel-body { padding: var(--space-4); }
+  .panel-head { padding: var(--space-3) var(--space-4); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -4714,6 +4726,7 @@ button.stat-card:focus-visible,
     z-index: 40;
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 4px;
     align-items: center;
     min-height: 62px;
     padding: 4px 6px calc(4px + env(safe-area-inset-bottom));
@@ -4730,7 +4743,7 @@ button.stat-card:focus-visible,
   justify-content: center;
   gap: 3px;
   min-height: 50px;
-  border: 0;
+  border: 1px solid transparent;
   border-radius: var(--radius-md);
   background: transparent;
   color: var(--muted-foreground);
@@ -4739,7 +4752,7 @@ button.stat-card:focus-visible,
   text-decoration: none;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-  transition: color 140ms ease, background-color 140ms ease;
+  transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease;
 }
 
 .mobile-bottom-link:hover,
@@ -4749,8 +4762,46 @@ button.stat-card:focus-visible,
 }
 
 .mobile-bottom-link.active {
+  border-color: var(--primary-border);
+  background-color: var(--primary-soft);
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.55) 0%,
+    transparent 52%,
+    rgba(37, 99, 235, 0.06) 100%
+  );
   color: var(--primary);
   font-weight: 600;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    inset 0 -1px 0 rgba(37, 99, 235, 0.1),
+    0 2px 0 var(--primary-border),
+    0 4px 10px rgba(23, 32, 51, 0.1);
+  transition:
+    background-color var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-fast) var(--ease-standard),
+    transform var(--duration-fast) var(--ease-standard);
+}
+
+.dark .mobile-bottom-link.active,
+:root[data-theme="dark"] .mobile-bottom-link.active {
+  border-color: var(--primary-border);
+  background-color: var(--primary-soft);
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.08) 0%,
+    transparent 52%,
+    rgba(0, 0, 0, 0.28) 100%
+  );
+  color: var(--primary);
+  font-weight: 600;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.55),
+    0 2px 0 var(--primary-border),
+    0 4px 10px rgba(0, 0, 0, 0.45);
 }
 
 /* Unlayered component display rules beat Tailwind responsive display

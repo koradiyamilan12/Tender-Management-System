@@ -471,23 +471,25 @@ function SidebarContent({
       </nav>
 
       {/* Fixed Sidebar Footer */}
-      <div className="shrink-0 border-t border-[var(--sidebar-border)] p-3">
-        {!mobile && onToggleCollapse && (
-          <button
-            type="button"
-            onClick={onToggleCollapse}
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className={cn(
-              "flex min-h-[44px] w-full items-center rounded-[8px] text-[14.5px] font-medium text-[var(--sidebar-muted)] transition-colors hover:bg-[var(--sidebar-hover)] hover:text-[var(--foreground)]",
-              collapsed ? "justify-center" : "gap-2.5 px-3",
-            )}
-          >
-            {collapsed ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}
-            {!collapsed && <span>Collapse sidebar</span>}
-          </button>
-        )}
-      </div>
+      {!mobile && (
+        <div className="shrink-0 border-t border-[var(--sidebar-border)] p-3">
+          {onToggleCollapse && (
+            <button
+              type="button"
+              onClick={onToggleCollapse}
+              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              className={cn(
+                "flex min-h-[44px] w-full items-center rounded-[8px] text-[14.5px] font-medium text-[var(--sidebar-muted)] transition-colors hover:bg-[var(--sidebar-hover)] hover:text-[var(--foreground)]",
+                collapsed ? "justify-center" : "gap-2.5 px-3",
+              )}
+            >
+              {collapsed ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}
+              {!collapsed && <span>Collapse sidebar</span>}
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

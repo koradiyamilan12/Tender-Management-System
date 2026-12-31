@@ -1,9 +1,10 @@
 "use client";
 
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { FileSpreadsheet, Pencil, Plus, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
+  AppDialog,
   Button,
   ConfirmDialog,
   DatePicker,
@@ -20,6 +21,7 @@ import { InlineLoader, TableRowsSkeleton } from "@/components/loading/Skeletons"
 import { useDebouncedValue, useModuleRecords } from "@/hooks/useDbQueries";
 import { useAppStore } from "@/store/useAppStore";
 import type { Site, Supervisor, SupervisorDailyUpdate, WorkOrder } from "@/types/domain";
+import { downloadXlsx } from "@/utils/export";
 import { date, generateId, recordStamp, today } from "@/utils/format";
 
 type UpdateDraft = {
@@ -211,6 +213,28 @@ export function SupervisorUpdatesView() {
   const blockedCount = rows.filter((item) => item.status !== "On Track").length;
   const currentDayCount = updates.filter((item) => item.reportDate === today()).length;
 
+  const handleExport = async () => {
+    const exportRows = rows.map((item) => ({
+      "Report ID": item.reportId,
+      "Report Date": item.reportDate,
+      Site: item.siteName,
+      Supervisor: item.supervisorName,
+      "Work Order": item.workOrderNumber ?? "",
+      "Work Completed": item.workCompleted,
+      "Progress (%)": item.progressPercent,
+      "Workers Present": item.workersPresent,
+      "Materials Used": item.materialsUsed,
+      Issues: item.issues,
+      "Next Day Plan": item.nextDayPlan,
+      "Safety Incidents": item.safetyIncidents,
+      Status: item.status,
+    }));
+    await downloadXlsx(exportRows, "daily-site-reports", {
+      title: "Daily Site Reports",
+      sheetName: "Reports",
+    });
+  };
+
   return (
     <>
       <PageHeader
@@ -218,9 +242,14 @@ export function SupervisorUpdatesView() {
         description="Record what happened at each site: work done, workers present, materials used, issues, and tomorrow's plan."
         actions={
           canWrite ? (
-            <Button variant="primary" onClick={openNew}>
-              <Plus /> New Report
-            </Button>
+            <div className="flex gap-2">
+              <Button variant="excel" onClick={() => void handleExport()}>
+                <FileSpreadsheet /> Excel
+              </Button>
+              <Button variant="primary" onClick={openNew}>
+                <Plus /> New Report
+              </Button>
+            </div>
           ) : undefined
         }
       />
@@ -257,7 +286,7 @@ export function SupervisorUpdatesView() {
         subtitle="Review daily reports from supervisors at each site."
         actions={loading && updates.length > 0 ? <InlineLoader label="Refreshing…" /> : undefined}
       >
-        <div className="filter-grid" style={{ gridTemplateColumns: "2fr 1fr 1fr 1fr", marginBottom: 14 }}>
+        <div className="filter-grid cols-4">
           <SearchInput
             value={query}
             onChange={setQuery}
@@ -433,9 +462,11 @@ export function SupervisorUpdatesView() {
       )}
 
       {formOpen && (
-        <Panel
+        <AppDialog
+          open={formOpen}
+          onOpenChange={closeForm}
           title={editing ? "Edit Site Report" : "New Site Report"}
-          subtitle="Record what happened at the site today and what needs attention tomorrow."
+          description="Record what happened at the site today and what needs attention tomorrow."
         >
         <form onSubmit={saveUpdate}>
           <div className="form-grid two">
@@ -599,7 +630,7 @@ export function SupervisorUpdatesView() {
             </Button>
           </div>
         </form>
-        </Panel>
+        </AppDialog>
       )}
 
       <ConfirmDialog

@@ -477,9 +477,11 @@ export function BankGuaranteesView() {
         )}
       </Panel>
       ) : (
-        <Panel
+        <AppDialog
+          open={editor !== null}
+          onOpenChange={() => setEditor(null)}
           title={editor && editor !== "new" ? "Edit Bank Guarantee" : "Add Bank Guarantee"}
-          subtitle="Enter all bank, tender, amount, date and confirmation details."
+          description="Enter all bank, tender, amount, date and confirmation details."
         >
         <FormProvider {...methods}>
           <form onSubmit={methods.handleSubmit(save)} noValidate>
@@ -565,7 +567,7 @@ export function BankGuaranteesView() {
             </div>
           </form>
         </FormProvider>
-        </Panel>
+        </AppDialog>
       )}
 
       <AppDialog
